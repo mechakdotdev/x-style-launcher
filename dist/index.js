@@ -1,4 +1,4 @@
-const manifest = {"name":"Xbox Dashboard Beta"};
+const manifest = {"name":"X-style Launcher"};
 const API_VERSION = 2;
 const internalAPIConnection = window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
 if (!internalAPIConnection) {
@@ -158,6 +158,8 @@ const pt = {
     screensSection: "Telas Xbox",
     homeLabel: "Tela inicial Xbox",
     homeDesc: "Troca a tela inicial da Steam por uma igual à do Xbox: arte do jogo, Recentes, Fixados e Instalados.",
+    newsLabel: "Novidades da Steam",
+    newsDesc: "Mostra a seção original Novidades da Steam abaixo dos Atalhos.",
     openMyGames: "Abrir Meus jogos e apps",
     lookSection: "Aparência",
     paletteLabel: "Cores do Xbox em tudo",
@@ -170,18 +172,12 @@ const pt = {
     focusLabel: "Foco",
     focusWhite: "Borda branca (Series X|S)",
     focusAccent: "Borda na cor de destaque",
-    heroSpaceLabel: "Espaço para a arte",
-    heroSpaceDesc: "Só para a tela inicial da Steam (com a Tela inicial Xbox desligada).",
-    radiusLabel: "Arredondamento dos blocos",
     layoutSection: "Layout",
     guideLabel: "Menus estilo Guia Xbox",
     guideDesc: "Menu Steam e Acesso Rápido com painel escuro e destaque colorido.",
     cleanHomeLabel: "Tela inicial limpa",
     cleanHomeDesc: "Esconde Novidades, Amigos e Recomendados abaixo dos jogos recentes.",
-    fontLabel: "Fonte estilo Segoe",
     resetDefaults: "Restaurar padrões",
-    supportSection: "Apoie o projeto",
-    supportText: "Curtiu o plugin? Pague um café para o autor e ajude a manter as atualizações.",
     // Accent colors
     accentXbox: "Verde Xbox",
     accentSeries: "Verde Series X|S",
@@ -208,6 +204,7 @@ const pt = {
     rowPinned: "Fixados",
     rowInstalled: "Instalados",
     rowShortcuts: "Atalhos",
+    jumpBackIn: "Voltar a jogar",
     steamLibrary: "Biblioteca Steam",
     downloads: "Downloads",
     media: "Capturas e mídia",
@@ -216,6 +213,8 @@ const pt = {
     // My games & apps
     viewGames: "Jogos",
     viewApps: "Apps",
+    addToApps: "Adicionar aos apps",
+    removeFromApps: "Remover dos apps",
     viewInstalled: "Instalados",
     viewFavorites: "Favoritos",
     viewNonSteam: "Fora da Steam",
@@ -320,6 +319,8 @@ const en = {
     screensSection: "Xbox screens",
     homeLabel: "Xbox home screen",
     homeDesc: "Replaces Steam's home with one just like the Xbox: game art, Recent, Pinned and Installed.",
+    newsLabel: "Steam What's new",
+    newsDesc: "Show Steam's original What's new section below Shortcuts.",
     openMyGames: "Open My games & apps",
     lookSection: "Appearance",
     paletteLabel: "Xbox colors everywhere",
@@ -332,18 +333,12 @@ const en = {
     focusLabel: "Focus",
     focusWhite: "White ring (Series X|S)",
     focusAccent: "Accent color ring",
-    heroSpaceLabel: "Space for the art",
-    heroSpaceDesc: "Only for Steam's home screen (with Xbox home screen turned off).",
-    radiusLabel: "Tile corner radius",
     layoutSection: "Layout",
     guideLabel: "Xbox Guide-style menus",
     guideDesc: "Steam menu and Quick Access with a dark panel and colored highlight.",
     cleanHomeLabel: "Clean home screen",
     cleanHomeDesc: "Hides What's New, Friends and Recommended below the recent games.",
-    fontLabel: "Segoe-style font",
     resetDefaults: "Reset to defaults",
-    supportSection: "Support the project",
-    supportText: "Enjoying the plugin? Buy the author a coffee and help keep it updated.",
     accentXbox: "Xbox green",
     accentSeries: "Series X|S green",
     accentLime: "Lime",
@@ -367,6 +362,7 @@ const en = {
     rowPinned: "Pinned",
     rowInstalled: "Installed",
     rowShortcuts: "Shortcuts",
+    jumpBackIn: "Jump back in",
     steamLibrary: "Steam Library",
     downloads: "Downloads",
     media: "Captures & media",
@@ -374,6 +370,8 @@ const en = {
     settings: "Settings",
     viewGames: "Games",
     viewApps: "Apps",
+    addToApps: "Add to apps",
+    removeFromApps: "Remove from apps",
     viewInstalled: "Installed",
     viewFavorites: "Favorites",
     viewNonSteam: "Non-Steam",
@@ -589,9 +587,9 @@ const LISTED_TYPES = new Set([APP_TYPE_GAME, APP_TYPE_SOFTWARE, APP_TYPE_SHORTCU
 const CDN = "https://shared.steamstatic.com/store_item_assets/steam/apps";
 /** Steam's ELaunchSource for a launch started from the library. */
 const LAUNCH_SOURCE = PLUGIN_LAUNCH_SOURCE;
-const MY_GAMES_ROUTE = "/xbox-dashboard-beta/games";
-const GAME_ROUTE = "/xbox-dashboard-beta/game/:appid";
-const CUSTOMIZE_ROUTE = "/xbox-dashboard-beta/customize";
+const MY_GAMES_ROUTE = "/x-style-launcher/games";
+const GAME_ROUTE = "/x-style-launcher/game/:appid";
+const CUSTOMIZE_ROUTE = "/x-style-launcher/customize";
 /** Game Mode routes, as Steam's own menus open them ("/media" alone renders an empty page). */
 const ROUTES = {
     library: "/library",
@@ -601,12 +599,6 @@ const ROUTES = {
     settings: "/settings",
 };
 const STORE_URL = "https://store.steampowered.com/";
-const DONATE_URL = "https://buymeacoffee.com/kromossomoc";
-/** Opens the author's Buy Me a Coffee page in Steam's browser (closing the Quick Access menu first). */
-function openDonate() {
-    DFL.Navigation.CloseSideMenus();
-    DFL.Navigation.NavigateToExternalWeb(DONATE_URL);
-}
 /** The Store in Game Mode is a Steam web page, not a route of its own. */
 function openStore(path = "") {
     DFL.Navigation.NavigateToSteamWeb(STORE_URL + path);
@@ -635,6 +627,17 @@ function recentApps(limit) {
 }
 const gameApps = () => apps("type-games");
 const softwareApps = () => apps("type-software");
+function appsView() {
+    const seen = new Set();
+    const out = [];
+    for (const app of [...softwareApps(), ...(current.apps ?? []).map(appById)]) {
+        if (app && !seen.has(app.appid)) {
+            seen.add(app.appid);
+            out.push(app);
+        }
+    }
+    return out;
+}
 const favoriteApps = () => apps("favorite");
 const nonSteamApps = () => gameApps().filter((a) => a.app_type === APP_TYPE_SHORTCUT);
 const installedApps = () => [...gameApps(), ...softwareApps()].filter((a) => a.installed);
@@ -698,7 +701,7 @@ function registerLaunchActionTracking() {
         ? apps.RegisterForGameActionEnd((gameActionId) => trackLaunchActionEnd(gameActionId))
         : undefined;
     if (!start || !end) {
-        console.warn("[xbox-dashboard-beta] game-action tracking unavailable; launch page marker will expire");
+        console.warn("[x-style-launcher] game-action tracking unavailable; launch page marker will expire");
     }
     return () => {
         start?.unregister();
@@ -751,7 +754,7 @@ function installApp(app) {
             SteamClient.Installs.OpenInstallWizard([app.appid], LOCAL_CLIENT_ID);
     }
     catch (e) {
-        console.error("[xbox-dashboard-beta] install wizard failed", e);
+        console.error("[x-style-launcher] install wizard failed", e);
         openSteamPage(app);
     }
 }
@@ -761,7 +764,7 @@ function resumeRunningApp() {
         DFL.Router.NavigateToRunningApp(false);
     }
     catch (e) {
-        console.error("[xbox-dashboard-beta] resume failed", e);
+        console.error("[x-style-launcher] resume failed", e);
     }
 }
 /** Waits for a Steam request, but never longer than `ms`. */
@@ -832,7 +835,7 @@ function launch(app, options = {}) {
     }
     catch (e) {
         clearLaunchContext();
-        console.error("[xbox-dashboard-beta] RunGame failed", e);
+        console.error("[x-style-launcher] RunGame failed", e);
         openDetails(app);
     }
 }
@@ -889,7 +892,7 @@ function setFavorite(appid, favorite) {
         collectionStore.SetAppsAsFavorite([appid], favorite);
     }
     catch (e) {
-        console.error("[xbox-dashboard-beta] favorite failed", e);
+        console.error("[x-style-launcher] favorite failed", e);
     }
 }
 /** Whether another Decky plugin (by its display name) is loaded, e.g. "SteamGridDB". */
@@ -934,13 +937,15 @@ const DEFAULT_SETTINGS = {
     rowCollection: "",
     topRow: "recent",
     hiddenHome: [],
+    apps: [],
+    showNews: true,
 };
 function accentColor(id) {
     return (ACCENTS.find((a) => a.id === id) ?? ACCENTS[0]).color;
 }
 /** Fill in any keys missing from stored settings (e.g. after an update adds a new option). */
 function withDefaults(stored) {
-    return { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
+    return { ...DEFAULT_SETTINGS, ...(stored ?? {}), heroSpace: 18, radius: 6, font: true };
 }
 
 const loadSettings = callable("get_settings");
@@ -958,14 +963,14 @@ async function initSettings() {
         current = withDefaults(await loadSettings());
     }
     catch (e) {
-        console.error("[xbox-dashboard-beta] load failed", e);
+        console.error("[x-style-launcher] load failed", e);
     }
     notify();
 }
 function updateSettings(patch) {
     current = { ...current, ...patch };
     notify();
-    saveSettings(current).catch((e) => console.error("[xbox-dashboard-beta] save failed", e));
+    saveSettings(current).catch((e) => console.error("[x-style-launcher] save failed", e));
 }
 function subscribe(fn) {
     listeners.add(fn);
@@ -996,6 +1001,13 @@ function togglePin(appid) {
     updateSettings({ pins: pinned ? current.pins.filter((id) => id !== appid) : [appid, ...current.pins] });
     return !pinned;
 }
+const isAppFlagged = (appid) => current.apps.includes(appid);
+/** Adds or removes a game from the persistent Apps view. */
+function toggleAppFlag(appid) {
+    const flagged = isAppFlagged(appid);
+    updateSettings({ apps: flagged ? current.apps.filter((id) => id !== appid) : [appid, ...current.apps] });
+    return !flagged;
+}
 const isHidden = (appid) => current.hiddenHome.includes(appid);
 /** Hides a game from Home or brings it back; returns whether it is hidden now. */
 function toggleHidden(appid) {
@@ -1017,13 +1029,14 @@ function openGameMenu(app, anchor, onGamePage = false) {
     const pinned = isPinned(app.appid);
     const hidden = isHidden(app.appid);
     const favorite = isFavorite(app.appid);
+    const appFlagged = isAppFlagged(app.appid);
     const changeArt = () => {
         if (hasDeckyPlugin("SteamGridDB"))
             DFL.Navigation.Navigate(`/steamgriddb/${app.appid}`);
         else
             toaster.toast({ title: t.changeArt, body: t.needsSgdb });
     };
-    DFL.showContextMenu(SP_JSX.jsxs(DFL.Menu, { label: app.display_name, children: [running ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(resumeRunningApp), children: t.resume })) : playable ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => launch(app)), children: t.play })) : (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => installApp(app)), children: t.install })), !onGamePage && SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openDetails(app)), children: t.gameInfo }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(changeArt), children: t.changeArt }), SP_JSX.jsx(DFL.MenuSeparator, {}), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => togglePin(app.appid), children: pinned ? t.unpin : t.pin }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => toggleHidden(app.appid), children: hidden ? t.show : t.hide }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => setFavorite(app.appid, !favorite), children: favorite ? t.removeFavorite : t.addFavorite }), SP_JSX.jsx(DFL.MenuSeparator, {}), !shortcut && (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`)), children: t.achievements })), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/app/${app.appid}/properties`)), children: t.properties }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openSteamPage(app)), children: t.steamPage })] }), anchor);
+    DFL.showContextMenu(SP_JSX.jsxs(DFL.Menu, { label: app.display_name, children: [running ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(resumeRunningApp), children: t.resume })) : playable ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => launch(app)), children: t.play })) : (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => installApp(app)), children: t.install })), !onGamePage && SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openDetails(app)), children: t.gameInfo }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(changeArt), children: t.changeArt }), SP_JSX.jsx(DFL.MenuSeparator, {}), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => togglePin(app.appid), children: pinned ? t.unpin : t.pin }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => toggleAppFlag(app.appid), children: appFlagged ? t.removeFromApps : t.addToApps }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => toggleHidden(app.appid), children: hidden ? t.show : t.hide }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => setFavorite(app.appid, !favorite), children: favorite ? t.removeFavorite : t.addFavorite }), SP_JSX.jsx(DFL.MenuSeparator, {}), !shortcut && (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`)), children: t.achievements })), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/app/${app.appid}/properties`)), children: t.properties }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openSteamPage(app)), children: t.steamPage })] }), anchor);
 }
 
 const FOCUSED_CLASS = "xbd-focused";
@@ -1124,15 +1137,15 @@ function Row({ title, children }) {
 // Decky's class wrapper marker prevents other route patches from spreading this class into an invalid object type.
 const SafeRendererErrorBoundary = DFL.wrapReactClass({ type: DFL.ErrorBoundary });
 function SteamScreenFallback({ children }) {
-    return (SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "xbox-dashboard-beta-steam-fallback", fallback: (error) => {
-            console.error("[xbox-dashboard-beta] Steam's fallback screen also crashed", error);
+    return (SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-steam-fallback", fallback: (error) => {
+            console.error("[x-style-launcher] Steam's fallback screen also crashed", error);
             return (SP_JSX.jsx("div", { role: "alert", style: { padding: "24px", color: "white" }, children: t.homeFallbackError }));
         }, children: children }));
 }
 /** Steam's route patcher may call route children as functions, so keep its entry point callable. */
 function Fallback({ fallback, children }) {
-    return (SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "xbox-dashboard-beta-home", fallback: (error) => {
-            console.error("[xbox-dashboard-beta] Xbox Home crashed, restoring Steam's", error);
+    return (SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-home", fallback: (error) => {
+            console.error("[x-style-launcher] Xbox Home crashed, restoring Steam's", error);
             return SP_JSX.jsx(SteamScreenFallback, { children: fallback });
         }, children: children }));
 }
@@ -1293,7 +1306,7 @@ function prune() {
             states.delete(doc);
 }
 
-const STYLE_ID = "xbox-dashboard-beta-theme";
+const STYLE_ID = "x-style-launcher-theme";
 /** Game Mode windows to style: the main UI, Quick Access and the Steam menu. Desktop windows are left alone. */
 const POPUP_NAME = /^(SP(?! Desktop)|QuickAccess|MainMenu)/;
 /** Titles of the Steam menu and Quick Access windows (e.g. "MainMenu_uid2"). */
@@ -1553,8 +1566,11 @@ const XBOX_CSS = `
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
 }
-.xbd-hero-space { position: relative; height: 40vh; }
+.xbd-hero-space { position: relative; height: 40vh; transition: height 260ms ease; }
+.xbd-hero-space.xbd-hero-empty { height: calc(46px + 7vh); }
+.xbd-hero-empty + .xbd-section { margin-top: 0 !important; }
 .xbd-info { position: absolute; left: 4vw; bottom: 1.5vh; max-width: 48vw; animation: xbd-rise 350ms ease both; }
+.xbd-info-heading { margin-bottom: 0.8vh; font-size: 2.2vh; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9; text-transform: uppercase; }
 .xbd-info-logo {
   display: block; max-width: 34vw; max-height: 15vh;
   object-fit: contain; object-position: left bottom;
@@ -1562,7 +1578,7 @@ const XBOX_CSS = `
 .xbd-info-title { font-size: 5vh; font-weight: 700; line-height: 1.1; text-shadow: 0 2px 10px rgba(0,0,0,0.75); }
 .xbd-info-sub { margin-top: 1vh; font-size: 2vh; opacity: 0.85; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
 .xbd-section { margin-top: 1.5vh; }
-.xbd-tab-home .xbd-section:first-of-type { margin-top: 5vh; }
+.xbd-tab-home .xbd-section:first-of-type { margin-top: 5vh; transition: margin-top 260ms ease; }
 .xbd-tab-home .xbd-section:first-of-type .xbd-row { min-height: calc(30vh + 3.4vh); }
 .xbd-section-title { margin: 0 0 0 4vw; font-size: 2.4vh; font-weight: 600; }
 .xbd-row {
@@ -1825,7 +1841,7 @@ function GameHub({ app }) {
                         openGameMenu(app, e.target ?? undefined, true);
                 }, actionDescriptionMap: { [DFL.GamepadButton.SELECT]: t.options }, children: [SP_JSX.jsxs("div", { className: "xbd-gp-head", children: [SP_JSX.jsx(Art, { className: "xbd-gp-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-gp-title", children: app.display_name }) }), sub && SP_JSX.jsx("div", { className: "xbd-gp-sub", children: sub }), SP_JSX.jsxs("div", { className: "xbd-gp-badges", children: [running && SP_JSX.jsx("span", { className: "xbd-gp-badge xbd-gp-badge-accent", children: t.running }), deck && (SP_JSX.jsxs("span", { className: `xbd-gp-badge xbd-gp-deck-${deck.kind}`, children: [SP_JSX.jsx(MdCheckCircle, {}), " Steam Deck \u00B7 ", deck.label] })), !!app.metacritic_score && SP_JSX.jsxs("span", { className: "xbd-gp-badge", children: ["Metacritic ", app.metacritic_score] }), size && SP_JSX.jsx("span", { className: "xbd-gp-badge", children: t.onDisk(size) })] }), hltb && SP_JSX.jsx(HltbPanel, { times: hltb, playedMinutes: app.minutes_playtime_forever ?? 0 })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-actions", "flow-children": "row", children: [SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-play", focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: true, onActivate: primary.go, onOKActionDescription: primary.label, children: [primary.icon, SP_JSX.jsx("span", { children: primary.label })] }), SP_JSX.jsx(DFL.Focusable, { className: `xbd-gp-more ${pinned ? "xbd-gp-pinned" : ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => pinWithToast(app), onOKActionDescription: pinned ? t.unpin : t.pin, children: pinned ? SP_JSX.jsx(MdPushPin, {}) : SP_JSX.jsx(MdOutlinePushPin, {}) }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-gp-more", focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => openSteamPage(app), onOKActionDescription: t.steamPage, children: SP_JSX.jsx(FaSteam, {}) })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-row xbd-gp-cards", "flow-children": "row", children: [!shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdEmojiEvents, {}), title: t.achievements, description: total ? t.achievementsCount(got, total) : t.achievementsNone, progress: total ? got / total : undefined, onActivate: () => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdTune, {}), title: t.manageGame, description: t.manageGameDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/properties`) }), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdSportsEsports, {}), title: t.controller, description: t.controllerDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/controllerconfigurator`) }), !shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdStore, {}), title: t.storePage, description: t.storePageDesc, onActivate: () => openStore(`app/${app.appid}`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(FaSteam, {}), title: t.steamPage, description: t.steamPageDesc, onActivate: () => openSteamPage(app) })] })] }), (details?.description || details?.developer) && (SP_JSX.jsxs("aside", { className: "xbd-gp-about", children: [SP_JSX.jsx("div", { className: "xbd-gp-about-title", children: t.about }), details.description && SP_JSX.jsx("p", { children: details.description }), details.developer && (SP_JSX.jsxs("div", { className: "xbd-gp-about-meta", children: [t.developer, ": ", SP_JSX.jsx("b", { children: details.developer })] }))] }))] }));
 }
-/** Route component for /xbox-dashboard-beta/game/:appid. */
+/** Route component for /x-style-launcher/game/:appid. */
 function GamePage() {
     const { appid } = DFL.useParams();
     const app = SP_REACT.useMemo(() => appById(Number(appid)), [appid]);
@@ -2012,6 +2028,18 @@ ${focusRing.FocusRing} {
   background: transparent !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
+}
+body[class*="MainMenu"] #header,
+[class*="MainMenu"] #header,
+#header[class*="header_InMainMenu"] {
+  background: #1c1c1c !important;
+  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+}
+body[class*="MainMenu"] #header::before,
+[class*="MainMenu"] #header::before,
+#header[class*="header_InMainMenu"]::before {
+  background: #1c1c1c !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45) !important;
 }
 #header > * {
   position: relative;
@@ -2453,6 +2481,32 @@ ${s.whatsNew.LibraryHomeWhatsNew}, ${s.friends.LibraryHomeFriends}, ${s.playNext
   display: none !important;
 }`);
     }
+    parts.push(`
+.xbd-native-home-news {
+  position: relative;
+  min-height: 18vh;
+  margin: 2vh 4vw 0;
+  padding: 1.6vh 0 2vh;
+  overflow: hidden;
+  border-top: 1px solid rgba(255,255,255,0.12);
+}
+.xbd-native-home-news > *:not(${s.whatsNew.LibraryHomeWhatsNew}):not(:has(${s.whatsNew.LibraryHomeWhatsNew})) {
+  display: none !important;
+}
+.xbd-native-home-news ${s.whatsNew.LibraryHomeWhatsNew} {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+.xbd-native-home-news ${s.whatsNew.LibraryHomeWhatsNew} > * {
+  max-width: none !important;
+}
+.xbd-native-home-news ${s.friends.LibraryHomeFriends},
+.xbd-native-home-news ${s.playNext.PlayNextCarousel} {
+  display: none !important;
+}
+`);
     return parts.join("\n");
 }
 
@@ -2478,14 +2532,15 @@ function SideItem({ icon, label, active, onActivate, onFocus, }) {
     return (SP_JSX.jsxs(DFL.Focusable, { ref: ref, className: `xbd-side-item ${active ? "xbd-active" : ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: onActivate, onOKActionDescription: t.select, children: [SP_JSX.jsx("span", { className: "xbd-side-icon", children: icon }), SP_JSX.jsx("span", { className: "xbd-side-label", children: label })] }));
 }
 function GamesTab() {
+    const settings = useSettings();
     const views = SP_REACT.useMemo(() => [
         { id: "games", label: t.viewGames, icon: SP_JSX.jsx(MdSportsEsports, {}), apps: gameApps },
-        { id: "apps", label: t.viewApps, icon: SP_JSX.jsx(MdApps, {}), apps: softwareApps },
+        { id: "apps", label: t.viewApps, icon: SP_JSX.jsx(MdApps, {}), apps: appsView },
         { id: "installed", label: t.viewInstalled, icon: SP_JSX.jsx(MdCheckCircle, {}), apps: installedApps },
         { id: "favorites", label: t.viewFavorites, icon: SP_JSX.jsx(MdStar, {}), apps: favoriteApps },
         { id: "nonsteam", label: t.viewNonSteam, icon: SP_JSX.jsx(MdComputer, {}), apps: nonSteamApps },
         ...userCollections().map((c) => ({ id: `c:${c.id}`, label: c.name, icon: SP_JSX.jsx(MdFolder, {}), apps: c.apps })),
-    ], []);
+    ], [settings.apps]);
     const [viewId, setViewId] = SP_REACT.useState("games");
     const [sort, setSort] = SP_REACT.useState("recent");
     const view = views.find((v) => v.id === viewId) ?? views[0];
@@ -2522,7 +2577,7 @@ function GameInfo({ app }) {
         return null;
     const toBeat = hltb?.main ? t.hltbToBeat(formatDuration(hltb.main)) : "";
     const sub = [lastPlayedText(app), playtimeText(app), toBeat].filter(Boolean).join("  ·  ");
-    return (SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx(Art, { className: "xbd-info-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-info-title", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-info-sub", children: sub })] }, app.appid));
+    return (SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: t.jumpBackIn }), SP_JSX.jsx(Art, { className: "xbd-info-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-info-title", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-info-sub", children: sub })] }, app.appid));
 }
 /**
  * All the tiles. Memoized with stable props, so moving the focus only re-renders the background
@@ -2539,6 +2594,22 @@ const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goT
                     { icon: SP_JSX.jsx(MdSettings, {}), label: t.settings, go: () => DFL.Navigation.Navigate(ROUTES.settings) },
                 ].map((s) => (SP_JSX.jsx(ActionTile, { icon: s.icon, label: s.label, size: "small", onFocus: onLowerRow, onActivate: s.go }, s.label))) }))] }));
 });
+let nativeHomeChildren;
+let nativeHomeProps;
+function NativeHomeNews() {
+    const source = nativeHomeChildren;
+    if (!source)
+        return null;
+    let content;
+    try {
+        content = typeof source === "function" ? SP_JSX.jsx(source, nativeHomeProps ?? {}) : source;
+    }
+    catch (e) {
+        console.error("[x-style-launcher] Steam What's new could not be rendered", e);
+        return null;
+    }
+    return (SP_JSX.jsx("div", { className: "xbd-native-home-news", children: SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-news", fallback: () => null, children: content }) }));
+}
 function HomeTab({ goTab }) {
     const settings = useSettings();
     const hidden = SP_REACT.useMemo(() => new Set(settings.hiddenHome), [settings.hiddenHome]);
@@ -2580,7 +2651,7 @@ function HomeTab({ goTab }) {
         if (section && s)
             s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
     }, []);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsx("div", { className: "xbd-hero-space", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsx("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(NativeHomeNews, {}), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
 }
 
 const TABS = [
@@ -2638,7 +2709,7 @@ function XboxShell({ initialTab = "home" }) {
                 contentNav.current?.TakeFocus?.();
             }
             catch (e) {
-                console.error("[xbox-dashboard-beta] TakeFocus failed", e);
+                console.error("[x-style-launcher] TakeFocus failed", e);
             }
             if (!root.current?.querySelector(`.${FOCUSED_CLASS}`)) {
                 root.current?.querySelector(".xbd-page .xbd-tile, .xbd-page .xbd-card, .xbd-page .xbd-side-item")?.focus();
@@ -2752,14 +2823,20 @@ function syncHomePatch() {
     const settings = getSettings();
     const want = !unloaded && settings.enabled && settings.xboxHome;
     if (want && !homePatch) {
-        homePatch = routerHook.addPatch(HOME_ROUTE, (props) => ({
-            ...props,
-            children: (SP_JSX.jsx(Fallback, { fallback: props.children, children: SP_JSX.jsx(XboxShell, { initialTab: "home" }) })),
-        }));
+        homePatch = routerHook.addPatch(HOME_ROUTE, (props) => {
+            nativeHomeChildren = props.children;
+            nativeHomeProps = props;
+            return {
+                ...props,
+                children: (SP_JSX.jsx(Fallback, { fallback: props.children, children: SP_JSX.jsx(XboxShell, { initialTab: "home" }) })),
+            };
+        });
     }
     else if (!want && homePatch) {
         routerHook.removePatch(HOME_ROUTE, homePatch);
         homePatch = undefined;
+        nativeHomeChildren = undefined;
+        nativeHomeProps = undefined;
     }
 }
 function syncLaunchGameInfoPatch() {
@@ -2808,23 +2885,54 @@ function startClassRetry() {
         }
     }, RESOLVE_RETRY_MS);
 }
+// Keep the compiled baseline's fixed design values out of settings while retaining the
+// existing controls for behavior that users can change.
 function Content() {
     const st = useSettings();
     const change = updateSettings;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.enableLabel, description: t.enableDesc, checked: st.enabled, onChange: (enabled) => change({ enabled }) }) }) }), SP_JSX.jsxs(DFL.PanelSection, { title: t.screensSection, children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.homeLabel, description: t.homeDesc, checked: st.xboxHome, onChange: (xboxHome) => change({ xboxHome }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.hltbLabel, description: t.hltbDesc, checked: st.hltb, onChange: (hltb) => change({ hltb }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.Navigate(MY_GAMES_ROUTE), children: t.openMyGames }) })] }), st.xboxHome && (SP_JSX.jsxs(DFL.PanelSection, { title: t.homeRowsSection, children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.topRowLabel, rgOptions: [
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [
+            SP_JSX.jsx(DFL.PanelSection, { children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.enableLabel, description: t.enableDesc, checked: st.enabled, onChange: (enabled) => change({ enabled }) }) }) }),
+            SP_JSX.jsxs(DFL.PanelSection, { title: t.screensSection, children: [
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.homeLabel, description: t.homeDesc, checked: st.xboxHome, onChange: (xboxHome) => change({ xboxHome }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.hltbLabel, description: t.hltbDesc, checked: st.hltb, onChange: (hltb) => change({ hltb }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.Navigate(MY_GAMES_ROUTE), children: t.openMyGames }) }),
+                ] }),
+            st.xboxHome && (SP_JSX.jsxs(DFL.PanelSection, { title: t.homeRowsSection, children: [
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.topRowLabel, rgOptions: [
                                 { data: "recent", label: t.topRowRecent },
                                 { data: "pinned", label: t.rowPinned },
                                 { data: "installed", label: t.rowInstalled },
                                 { data: "favorites", label: t.viewFavorites },
                                 ...userCollections().map((c) => ({ data: `c:${c.id}`, label: c.name })),
-                            ], selectedOption: st.topRow, onChange: (o) => change({ topRow: o.data }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.Navigate(CUSTOMIZE_ROUTE), children: t.customizeHome }) }), st.hiddenHome.length > 0 && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => change({ hiddenHome: [] }), children: t.restoreHidden(st.hiddenHome.length) }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowPinned, checked: st.rowPinned, onChange: (rowPinned) => change({ rowPinned }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowInstalled, checked: st.rowInstalled, onChange: (rowInstalled) => change({ rowInstalled }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowShortcuts, checked: st.rowShortcuts, onChange: (rowShortcuts) => change({ rowShortcuts }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.extraCollection, rgOptions: [{ data: "", label: t.none }, ...userCollections().map((c) => ({ data: c.id, label: c.name }))], selectedOption: st.rowCollection, onChange: (o) => change({ rowCollection: o.data }) }) })] })), SP_JSX.jsxs(DFL.PanelSection, { title: t.lookSection, children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.paletteLabel, description: t.paletteDesc, checked: st.palette, onChange: (palette) => change({ palette }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.accentLabel, rgOptions: ACCENTS.map((a) => ({ data: a.id, label: a.label })), selectedOption: st.accent, onChange: (o) => change({ accent: o.data }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.backgroundLabel, rgOptions: [
+                            ], selectedOption: st.topRow, onChange: (o) => change({ topRow: o.data }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.Navigate(CUSTOMIZE_ROUTE), children: t.customizeHome }) }),
+                    st.hiddenHome.length > 0 && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => change({ hiddenHome: [] }), children: t.restoreHidden(st.hiddenHome.length) }) })),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowPinned, checked: st.rowPinned, onChange: (rowPinned) => change({ rowPinned }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowInstalled, checked: st.rowInstalled, onChange: (rowInstalled) => change({ rowInstalled }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.rowShortcuts, checked: st.rowShortcuts, onChange: (rowShortcuts) => change({ rowShortcuts }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.newsLabel, description: t.newsDesc, checked: st.showNews, onChange: (showNews) => change({ showNews }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.extraCollection, rgOptions: [{ data: "", label: t.none }, ...userCollections().map((c) => ({ data: c.id, label: c.name }))], selectedOption: st.rowCollection, onChange: (o) => change({ rowCollection: o.data }) }) }),
+                ] })),
+            SP_JSX.jsxs(DFL.PanelSection, { title: t.lookSection, children: [
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.paletteLabel, description: t.paletteDesc, checked: st.palette, onChange: (palette) => change({ palette }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.accentLabel, rgOptions: ACCENTS.map((a) => ({ data: a.id, label: a.label })), selectedOption: st.accent, onChange: (o) => change({ accent: o.data }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.backgroundLabel, rgOptions: [
                                 { data: "art", label: t.bgArt },
                                 { data: "gradient", label: t.bgGradient },
                                 { data: "dark", label: t.bgDark },
-                            ], selectedOption: st.background, onChange: (o) => change({ background: o.data }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.focusLabel, rgOptions: [
+                            ], selectedOption: st.background, onChange: (o) => change({ background: o.data }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: t.focusLabel, rgOptions: [
                                 { data: "white", label: t.focusWhite },
                                 { data: "accent", label: t.focusAccent },
-                            ], selectedOption: st.focus, onChange: (o) => change({ focus: o.data }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t.heroSpaceLabel, description: t.heroSpaceDesc, value: st.heroSpace, min: 0, max: 40, step: 2, showValue: true, valueSuffix: "vh", onChange: (heroSpace) => change({ heroSpace }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t.radiusLabel, value: st.radius, min: 0, max: 32, step: 1, showValue: true, valueSuffix: "px", onChange: (radius) => change({ radius }) }) })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t.layoutSection, children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.guideLabel, description: t.guideDesc, checked: st.guide, onChange: (guide) => change({ guide }) }) }), st.guide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.effectsLabel, description: t.effectsDesc, checked: st.effects, onChange: (effects) => change({ effects }) }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.cleanHomeLabel, description: t.cleanHomeDesc, checked: st.hideShelves, onChange: (hideShelves) => change({ hideShelves }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.fontLabel, checked: st.font, onChange: (font) => change({ font }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => change({ ...DEFAULT_SETTINGS, pins: st.pins, hiddenHome: st.hiddenHome }), children: t.resetDefaults }) })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t.supportSection, children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: "12px", opacity: 0.8, marginBottom: "6px" }, children: t.supportText }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: openDonate, children: SP_JSX.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: "8px" }, children: [SP_JSX.jsx(FaCoffee, {}), " Buy Me a Coffee"] }) }) })] })] }));
+                            ], selectedOption: st.focus, onChange: (o) => change({ focus: o.data }) }) }),
+                ] }),
+            SP_JSX.jsxs(DFL.PanelSection, { title: t.layoutSection, children: [
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.guideLabel, description: t.guideDesc, checked: st.guide, onChange: (guide) => change({ guide }) }) }),
+                    st.guide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.effectsLabel, description: t.effectsDesc, checked: st.effects, onChange: (effects) => change({ effects }) }) })),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.cleanHomeLabel, description: t.cleanHomeDesc, checked: st.hideShelves, onChange: (hideShelves) => change({ hideShelves }) }) }),
+                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => change({ ...DEFAULT_SETTINGS, pins: st.pins, hiddenHome: st.hiddenHome, apps: st.apps }), children: t.resetDefaults }) }),
+                ] }),
+        ] }));
 }
 var index = definePlugin(() => {
     unloaded = false;
@@ -2840,8 +2948,8 @@ var index = definePlugin(() => {
         unsubscribe = subscribe(render);
     });
     return {
-        name: "Xbox Dashboard Beta",
-        titleView: SP_JSX.jsx("div", { className: DFL.staticClasses.Title, children: "Xbox Dashboard Beta" }),
+        name: "X-style Launcher",
+        titleView: SP_JSX.jsx("div", { className: DFL.staticClasses.Title, children: "X-style Launcher" }),
         content: SP_JSX.jsx(Content, {}),
         icon: SP_JSX.jsx(FaXbox, {}),
         onDismount() {

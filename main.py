@@ -43,7 +43,7 @@ class Plugin:
             return False
 
     async def _main(self):
-        decky.logger.info("Xbox Dashboard Beta loaded")
+        decky.logger.info("X-style Launcher loaded")
 
     async def _unload(self):
-        decky.logger.info("Xbox Dashboard Beta unloaded")
+        decky.logger.info("X-style Launcher unloaded")

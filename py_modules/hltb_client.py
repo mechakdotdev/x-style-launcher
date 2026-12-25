@@ -35,7 +35,7 @@ EDITION_WORDS = re.compile(
     r"anniversary|director'?s cut|special|standard|digital|premium|edition)\b"
 )
 
-log = logging.getLogger("xbox-dashboard-beta.hltb")
+log = logging.getLogger("x-style-launcher.hltb")
 
 
 def _ssl_context() -> ssl.SSLContext:

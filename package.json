@@ -1,7 +1,7 @@
 {
-  "name": "xbox-dashboard-beta",
-  "version": "0.0.28-beta",
-  "description": "Beta build of the Xbox Series X|S dashboard look for SteamOS Game Mode",
+  "name": "x-style-launcher",
+  "version": "1.0.0",
+  "description": "The X-style Launcher dashboard look for SteamOS Game Mode",
   "type": "module",
   "scripts": {
     "build": "rollup -c",
