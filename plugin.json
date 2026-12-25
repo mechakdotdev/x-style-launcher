@@ -1,0 +1,11 @@
+{
+  "name": "Xbox Dashboard Beta",
+  "author": "kromossomo",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["theme", "style", "xbox"],
+    "description": "The Xbox Series X|S dashboard look for Steam Deck Game Mode: game art home screen, LB/RB tabs, My games & apps, Guide-style menus and Xbox colors.",
+    "image": ""
+  }
+}
