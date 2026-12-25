@@ -26,7 +26,11 @@ class Plugin:
             if value > 0 and value not in safe_appids:
                 safe_appids.append(value)
         safe_appids = safe_appids[:32]
-        safe_count = max(1, min(int(count), 20))
+        try:
+            requested_count = int(count)
+        except (TypeError, ValueError):
+            requested_count = 10
+        safe_count = max(1, min(requested_count, 20))
         return await asyncio.get_running_loop().run_in_executor(
             None, self._get_steam_news, safe_appids, safe_count
         )
@@ -52,12 +56,23 @@ class Plugin:
         for appid in appids:
             key = str(appid)
             cached = cache.get(key)
+            try:
+                fetched_at = float(cached.get("fetched_at", 0)) if isinstance(cached, dict) else 0
+            except (TypeError, ValueError):
+                fetched_at = 0
             if (
                 isinstance(cached, dict)
-                and now - float(cached.get("fetched_at", 0)) < NEWS_CACHE_TTL
+                and now - fetched_at < NEWS_CACHE_TTL
                 and isinstance(cached.get("items"), list)
             ):
-                items.extend({**item, "appid": int(item.get("appid", appid))} for item in cached["items"] if isinstance(item, dict))
+                for item in cached["items"]:
+                    if not isinstance(item, dict) or not item.get("gid") or not item.get("title"):
+                        continue
+                    try:
+                        item_appid = int(item.get("appid", appid))
+                    except (TypeError, ValueError):
+                        item_appid = appid
+                    items.append({**item, "appid": item_appid})
                 continue
 
             params = urllib.parse.urlencode(
@@ -70,12 +85,15 @@ class Plugin:
             )
             request = urllib.request.Request(
                 f"{STEAM_NEWS_URL}?{params}",
-                headers={"User-Agent": "X-style Launcher/1.0.6"},
+                headers={"User-Agent": "X-style Launcher/1.0.7"},
             )
             try:
                 with urllib.request.urlopen(request, timeout=8) as response:
                     payload = json.load(response)
-                news = payload.get("appnews", {}).get("newsitems", [])
+                if not isinstance(payload, dict):
+                    raise ValueError("Steam news response was not an object")
+                appnews = payload.get("appnews")
+                news = appnews.get("newsitems", []) if isinstance(appnews, dict) else []
                 if not isinstance(news, list):
                     news = []
                 normalized = [
@@ -104,7 +122,13 @@ class Plugin:
             gid = str(item.get("gid", ""))
             if gid and gid not in unique:
                 unique[gid] = item
-        return sorted(unique.values(), key=lambda item: int(item.get("date", 0)), reverse=True)
+        def news_timestamp(item: dict) -> int:
+            try:
+                return int(item.get("date", 0))
+            except (TypeError, ValueError):
+                return 0
+
+        return sorted(unique.values(), key=news_timestamp, reverse=True)
 
     async def get_settings(self) -> dict:
         try:

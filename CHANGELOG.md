@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+- Coalesced rapid Steam focus mutations into one current-target update per animation frame, preventing stale rerenders and scroll work from interfering with D-pad navigation.
+- Hardened focus-class handling for Steam and SVG class values and cleaned the package's stale source-map reference.
+- Bound tile focus callbacks through a ref callback so remounted Steam focus nodes cannot lose their navigation state.
+- Normalized persisted settings and mutation refreshes so malformed values cannot break Home, Apps or Favorites views.
+
 ## 1.0.6
 
 - Removed the Home hero title and Steam display-name lookup entirely.

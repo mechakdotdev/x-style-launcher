@@ -940,7 +940,40 @@ function accentColor(id) {
 }
 /** Fill in any keys missing from stored settings (e.g. after an update adds a new option). */
 function withDefaults(stored) {
-    return { ...DEFAULT_SETTINGS, ...(stored ?? {}), heroSpace: 18, radius: 6, font: true };
+    const source = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    const ids = (value) => Array.isArray(value)
+        ? [...new Set(value.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))]
+        : [];
+    const bool = (key) => typeof source[key] === "boolean" ? source[key] : DEFAULT_SETTINGS[key];
+    const choice = (key, values) => values.includes(source[key]) ? source[key] : DEFAULT_SETTINGS[key];
+    return {
+        ...DEFAULT_SETTINGS,
+        ...source,
+        enabled: bool("enabled"),
+        xboxHome: bool("xboxHome"),
+        palette: bool("palette"),
+        guide: bool("guide"),
+        hideShelves: bool("hideShelves"),
+        effects: bool("effects"),
+        rowPinned: bool("rowPinned"),
+        rowInstalled: bool("rowInstalled"),
+        rowShortcuts: bool("rowShortcuts"),
+        showNews: bool("showNews"),
+        showAppsInGames: bool("showAppsInGames"),
+        accent: choice("accent", ACCENTS.map((accent) => accent.id)),
+        background: choice("background", ["art", "gradient", "dark"]),
+        focus: choice("focus", ["white", "accent"]),
+        topRow: typeof source.topRow === "string" && (["recent", "pinned", "installed", "favorites"].includes(source.topRow) || source.topRow.startsWith("c:"))
+            ? source.topRow
+            : DEFAULT_SETTINGS.topRow,
+        rowCollection: typeof source.rowCollection === "string" ? source.rowCollection : DEFAULT_SETTINGS.rowCollection,
+        pins: ids(source.pins),
+        hiddenHome: ids(source.hiddenHome),
+        apps: ids(source.apps),
+        heroSpace: 18,
+        radius: 6,
+        font: true,
+    };
 }
 
 const loadSettings = callable("get_settings");
@@ -1010,6 +1043,7 @@ const isPinned = (appid) => current.pins.includes(appid);
 function togglePin(appid) {
     const pinned = isPinned(appid);
     updateSettings({ pins: pinned ? current.pins.filter((id) => id !== appid) : [appid, ...current.pins] });
+    notifyCatalogChange();
     return !pinned;
 }
 const isAppFlagged = (appid) => current.apps.includes(appid);
@@ -1017,6 +1051,7 @@ const isAppFlagged = (appid) => current.apps.includes(appid);
 function toggleAppFlag(appid) {
     const flagged = isAppFlagged(appid);
     updateSettings({ apps: flagged ? current.apps.filter((id) => id !== appid) : [appid, ...current.apps] });
+    notifyCatalogChange();
     return !flagged;
 }
 const isHidden = (appid) => current.hiddenHome.includes(appid);
@@ -1024,6 +1059,7 @@ const isHidden = (appid) => current.hiddenHome.includes(appid);
 function toggleHidden(appid) {
     const hidden = isHidden(appid);
     updateSettings({ hiddenHome: hidden ? current.hiddenHome.filter((id) => id !== appid) : [...current.hiddenHome, appid] });
+    notifyCatalogChange();
     return !hidden;
 }
 
@@ -1047,7 +1083,7 @@ function openGameMenu(app, anchor, onGamePage = false) {
         else
             toaster.toast({ title: t.changeArt, body: t.needsSgdb });
     };
-    DFL.showContextMenu(SP_JSX.jsxs(DFL.Menu, { label: app.display_name, children: [running ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(resumeRunningApp), children: t.resume })) : playable ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => launch(app)), children: t.play })) : (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => installApp(app)), children: t.install })), !onGamePage && SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openDetails(app)), children: t.gameInfo }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(changeArt), children: t.changeArt }), SP_JSX.jsx(DFL.MenuSeparator, {}), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => togglePin(app.appid), children: pinned ? t.unpin : t.pin }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => toggleAppFlag(app.appid), children: appFlagged ? t.removeFromApps : t.addToApps }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => toggleHidden(app.appid), children: hidden ? t.show : t.hide }), SP_JSX.jsx(DFL.MenuItem, { onSelected: () => setFavorite(app.appid, !favorite), children: favorite ? t.removeFavorite : t.addFavorite }), SP_JSX.jsx(DFL.MenuSeparator, {}), !shortcut && (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`)), children: t.achievements })), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/app/${app.appid}/properties`)), children: t.properties }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openSteamPage(app)), children: t.steamPage })] }), anchor);
+    DFL.showContextMenu(SP_JSX.jsxs(DFL.Menu, { label: app.display_name, children: [running ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(resumeRunningApp), children: t.resume })) : playable ? (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => launch(app)), children: t.play })) : (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => installApp(app)), children: t.install })), !onGamePage && SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openDetails(app)), children: t.gameInfo }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(changeArt), children: t.changeArt }), SP_JSX.jsx(DFL.MenuSeparator, {}), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => togglePin(app.appid)), children: pinned ? t.unpin : t.pin }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => toggleAppFlag(app.appid)), children: appFlagged ? t.removeFromApps : t.addToApps }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => toggleHidden(app.appid)), children: hidden ? t.show : t.hide }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => setFavorite(app.appid, !favorite)), children: favorite ? t.removeFavorite : t.addFavorite }), SP_JSX.jsx(DFL.MenuSeparator, {}), !shortcut && (SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`)), children: t.achievements })), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => DFL.Navigation.Navigate(`/app/${app.appid}/properties`)), children: t.properties }), SP_JSX.jsx(DFL.MenuItem, { onSelected: afterClose(() => openSteamPage(app)), children: t.steamPage })] }), anchor);
 }
 
 const FOCUSED_CLASS = "xbd-focused";
@@ -1086,27 +1122,46 @@ function useFocusReveal(root) {
         const el = root.current;
         if (!el)
             return;
+        let frame = 0;
+        let pendingTarget = null;
+        const hasFocusClass = (className) => {
+            const value = typeof className === "string" ? className : className?.baseVal;
+            const classes = (value ?? "").split(/\s+/);
+            return classes.includes(FOCUSED_CLASS) || NATIVE_FOCUS_CLASSES.some((name) => classes.includes(name));
+        };
+        const reveal = (target) => {
+            pendingTarget = target;
+            if (frame)
+                return;
+            frame = window.requestAnimationFrame(() => {
+                frame = 0;
+                const next = pendingTarget;
+                pendingTarget = null;
+                if (!next?.isConnected || !hasFocusClass(next.className))
+                    return;
+                const row = next.closest(".xbd-row");
+                if (row)
+                    keepInView(row, next, "x");
+                const column = next.closest(".xbd-grid, .xbd-mg-side, .xbd-cards");
+                if (column)
+                    keepInView(column, next, "y");
+                next.__xbdFocus?.();
+            });
+        };
         const observer = new MutationObserver((records) => {
             for (const rec of records) {
                 const target = rec.target;
-                const hadFocus = (className) => {
-                    const classes = (className ?? "").split(/\s+/);
-                    return classes.includes(FOCUSED_CLASS) || NATIVE_FOCUS_CLASSES.some((name) => classes.includes(name));
-                };
-                const was = hadFocus(rec.oldValue);
-                if (was || !hadFocus(target.className))
+                if (hasFocusClass(rec.oldValue) || !hasFocusClass(target.className))
                     continue;
-                const row = target.closest(".xbd-row");
-                if (row)
-                    keepInView(row, target, "x");
-                const column = target.closest(".xbd-grid, .xbd-mg-side, .xbd-cards");
-                if (column)
-                    keepInView(column, target, "y");
-                target.__xbdFocus?.();
+                reveal(target);
             }
         });
         observer.observe(el, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            if (frame)
+                window.cancelAnimationFrame(frame);
+        };
     }, [root]);
 }
 /** A square Xbox tile: white focus ring, name strip on focus. */
@@ -1114,12 +1169,12 @@ function Tile(p) {
     const ref = SP_REACT.useRef(null);
     const onFocus = SP_REACT.useRef(p.onFocus);
     onFocus.current = p.onFocus;
-    SP_REACT.useEffect(() => {
-        const el = ref.current;
+    const setRef = SP_REACT.useCallback((el) => {
+        ref.current = el;
         if (el)
             el.__xbdFocus = () => onFocus.current?.(el);
     }, []);
-    return (SP_JSX.jsxs(DFL.Focusable, { ref: ref, className: `xbd-tile xbd-tile-${p.size ?? "normal"} ${p.className ?? ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: p.preferredFocus, onActivate: p.onActivate, onOKActionDescription: p.okLabel, onOptionsButton: p.onOptions, onOptionsActionDescription: p.onOptions ? t.details : undefined, onSecondaryButton: p.onSecondary, onButtonDown: p.onSelect
+    return (SP_JSX.jsxs(DFL.Focusable, { ref: setRef, className: `xbd-tile xbd-tile-${p.size ?? "normal"} ${p.className ?? ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: p.preferredFocus, onActivate: p.onActivate, onOKActionDescription: p.okLabel, onOptionsButton: p.onOptions, onOptionsActionDescription: p.onOptions ? t.details : undefined, onSecondaryButton: p.onSecondary, onButtonDown: p.onSelect
             ? (e) => {
                 if (e.detail?.button !== DFL.GamepadButton.SELECT)
                     return;
@@ -2545,7 +2600,7 @@ function GameInfo({ app }) {
  * and the game info, not every tile (each one is a Steam focus node, which is costly to update).
  */
 const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goTab, onTopRow, onTopAction, onLowerRow }) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { className: "xbd-home-top-row", children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: onTopAction, onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: onTopAction, onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { className: "xbd-home-top-row", children: [recents.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, onFocus: onTopAction, onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: onTopAction, onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
                     { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, go: () => goTab("games") },
                     { icon: SP_JSX.jsx(FaSteam, {}), label: t.steamLibrary, go: () => DFL.Navigation.Navigate(ROUTES.library) },
                     { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, go: () => goTab("store") },
@@ -2681,13 +2736,17 @@ function HomeTab({ goTab }) {
         setFocused(app);
         setTopActionFocused(false);
         setLowered(false);
-        scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+        const s = scroller.current;
+        if (s && s.scrollTop > 1)
+            s.scrollTo({ top: 0, behavior: "smooth" });
     }, []);
     const onTopAction = SP_REACT.useCallback(() => {
         setFocused(undefined);
         setTopActionFocused(true);
         setLowered(false);
-        scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+        const s = scroller.current;
+        if (s && s.scrollTop > 1)
+            s.scrollTo({ top: 0, behavior: "smooth" });
     }, []);
     const onLowerRow = SP_REACT.useCallback((el, app) => {
         setFocused(app);
@@ -3013,4 +3072,3 @@ var index = definePlugin(() => {
 });
 
 export { index as default };
-//# sourceMappingURL=index.js.map
