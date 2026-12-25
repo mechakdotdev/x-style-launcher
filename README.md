@@ -43,12 +43,12 @@
 ## 📦 Install
 
 <p align="center">
-  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.2/x-style-launcher.zip">
+  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.3/x-style-launcher.zip">
     <img src="https://img.shields.io/badge/Download-x--style--launcher.zip-107C10?style=for-the-badge&logo=steamdeck&logoColor=white" alt="Download x-style-launcher.zip" height="44">
   </a>
 </p>
 
-1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.2/x-style-launcher.zip)** on your Deck (save it in Downloads).
+1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.3/x-style-launcher.zip)** on your Deck (save it in Downloads).
 2. Open Quick Access (`…`) → **Decky** → ⚙️ → **General** and turn on **Developer mode**.
 3. Under **Developer → Install Plugin from ZIP**, pick the file from Downloads. Done.
 
@@ -60,7 +60,7 @@ Enable only one X-style Launcher variant at a time because plugins that replace 
 
 | | |
 |---|---|
-| 🏠 **X-style home screen** | Replaces Steam's home. The focused game's art fills the screen, with **Jump back in** above its logo and “Played today · 42 h played”. The focused game tile is larger, and the row ends with **My games & apps** and **Store**. Below come **Pinned**, **Installed**, **Shortcuts** and Steam's original **What's new** section. |
+| 🏠 **X-style home screen** | Replaces Steam's home. The focused game's art fills the screen, with a static **Jump back in** heading above its logo and “Played today · 42 h played”. The focused game tile is larger, and the row ends with **My games & apps** and **Store**. Below come **Pinned**, **Installed**, **Shortcuts** and plugin-owned **What's new** cards. |
 | 🔀 **LB / RB tabs** | **Home · My games & apps · Store · Community · System** across the top. LB and RB switch tabs, **B** goes back to Home. |
 | 🎯 **Game page** | Press **Y** on any tile for an Xbox-style game hub: full-screen art, logo, a big **Play** button (or **Install** / **Resume**), Steam Deck compatibility, Metacritic and size badges, an About panel, and cards for Achievements (with progress), Manage game, Controller, Store page and Steam's own page. |
 | ⏱️ **HowLongToBeat** | Main story, main + extras and completionist times on the game page, with how far your playtime is into the story, and “≈ 20 h to beat” next to the focused game on Home. Looked up only when you look at a game and cached for a week. |
@@ -105,7 +105,7 @@ Everything lives in the plugin's panel in Quick Access. Your choices are saved t
 | Xbox Guide-style menus | on | Guide-style Steam menu, Quick Access and power menu |
 | Menu effects | on | Light animations in those menus |
 | Clean home screen | off | Hides What's New, Friends and Recommended (on Steam's home) |
-| Steam What's new | on | Shows Steam's original Home news section below Shortcuts |
+| Steam What's new | on | Fetches official Steam news for games in your library and shows it as navigable X-style cards below Shortcuts |
 | Show Apps in Home and Games | off | Includes games marked as Apps in Home's Recently played row and My games & apps Games/collection views |
 | Time to beat (HowLongToBeat) | on | Shows HowLongToBeat times on the game page and Home |
 | Main row | Recently played | What fills Home's big first row |
@@ -119,7 +119,8 @@ Everything lives in the plugin's panel in Quick Access. Your choices are saved t
 - **Its own React screens.** Steam's `/library/home` route is swapped for the plugin's screen with `routerHook.addPatch`, and “My games & apps” gets an X-style Launcher route. If the plugin's screen ever crashes, Steam's shows up instead using the renderer-native Decky boundary.
 - **Lightweight repaint.** Instead of copying Steam's CSS, the plugin swaps colors directly in Steam's own stylesheets, once per sheet. Turning it off puts the original colors back.
 - **Every Game Mode window.** The theme covers the main window, Quick Access and the Steam menu, and is reapplied if Steam recreates any of them.
-- **Your data stays on the Deck.** Games, collections and images come from Steam's internal stores. The only outside request is the HowLongToBeat lookup (just the game's name), which you can turn off.
+- **Your data stays on the Deck.** Games, collections and images come from Steam's internal stores. Outside requests are limited to the optional HowLongToBeat lookup and Steam's official news API; the plugin caches both results locally.
+- **What's new uses Steam's official news API.** The plugin asks its Decky backend for `ISteamNews/GetNewsForApp` items for games in your library, caches them briefly on the Deck, and renders the cards itself; it does not mount Steam's blank Home news subtree.
 - **Big libraries stay quick.** “My games & apps” draws tiles in batches as you scroll instead of all at once.
 
 <details>

@@ -159,7 +159,11 @@ const pt = {
     homeLabel: "Tela inicial Xbox",
     homeDesc: "Troca a tela inicial da Steam por uma igual à do Xbox: arte do jogo, Recentes, Fixados e Instalados.",
     newsLabel: "Novidades da Steam",
-    newsDesc: "Mostra a seção original Novidades da Steam abaixo dos Atalhos.",
+    newsDesc: "Busca novidades oficiais da Steam para seus jogos e mostra cartões abaixo dos Atalhos.",
+    newsTitle: "Novidades",
+    newsLoading: "Carregando novidades da Steam…",
+    newsEmpty: "Nenhuma novidade recente encontrada.",
+    newsOpen: "Abrir novidade",
     appsInGamesLabel: "Mostrar apps no Início e em Jogos",
     appsInGamesDesc: "Inclui jogos marcados como Apps na fileira Jogados recentemente do Início e em Meus jogos e apps > Jogos.",
     openMyGames: "Abrir Meus jogos e apps",
@@ -322,7 +326,11 @@ const en = {
     homeLabel: "Xbox home screen",
     homeDesc: "Replaces Steam's home with one just like the Xbox: game art, Recent, Pinned and Installed.",
     newsLabel: "Steam What's new",
-    newsDesc: "Show Steam's original What's new section below Shortcuts.",
+    newsDesc: "Fetches official Steam news for your games and shows cards below Shortcuts.",
+    newsTitle: "What's new",
+    newsLoading: "Loading Steam news…",
+    newsEmpty: "No recent news found.",
+    newsOpen: "Open news",
     appsInGamesLabel: "Show Apps in Home and Games",
     appsInGamesDesc: "Include games marked as Apps in Home's Recently played row and My games & apps > Games.",
     openMyGames: "Open My games & apps",
@@ -959,6 +967,7 @@ function withDefaults(stored) {
 
 const loadSettings = callable("get_settings");
 const saveSettings = callable("set_settings");
+const fetchSteamNews = callable("steam_news");
 let current = DEFAULT_SETTINGS;
 const listeners = new Set();
 let catalogRevision = 0;
@@ -1159,8 +1168,8 @@ function Card({ icon, title, description, accent, preferredFocus, onActivate, })
     return (SP_JSX.jsxs(DFL.Focusable, { className: `xbd-card ${accent ? "xbd-card-accent" : ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: preferredFocus, onActivate: onActivate, onOKActionDescription: t.open, children: [SP_JSX.jsx("div", { className: "xbd-card-icon", children: icon }), SP_JSX.jsxs("div", { className: "xbd-card-text", children: [SP_JSX.jsx("div", { className: "xbd-card-title", children: title }), description && SP_JSX.jsx("div", { className: "xbd-card-desc", children: description })] })] }));
 }
 /** A horizontal row of tiles; moving down into it keeps the column, like the Xbox home. */
-function Row({ title, children }) {
-    return (SP_JSX.jsxs("section", { className: "xbd-section", children: [title && SP_JSX.jsx("h2", { className: "xbd-section-title", children: title }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-row", "flow-children": "row", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: children })] }));
+function Row({ title, children, className = "" }) {
+    return (SP_JSX.jsxs("section", { className: "xbd-section", children: [title && SP_JSX.jsx("h2", { className: "xbd-section-title", children: title }), SP_JSX.jsx(DFL.Focusable, { className: `xbd-row ${className}`, "flow-children": "row", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: children })] }));
 }
 // @decky/ui's public type omits the fallback and errorKey props supported by Steam's renderer class.
 // Decky's class wrapper marker prevents other route patches from spreading this class into an invalid object type.
@@ -1617,6 +1626,50 @@ const XBOX_CSS = `
   padding: 1.6vh 4vw 1.8vh; scroll-padding: 0 4vw;
 }
 .xbd-row::-webkit-scrollbar { display: none; }
+.xbd-news-section { margin-top: 2vh; }
+.xbd-news-row { align-items: stretch; min-height: 19vh; }
+.xbd-news-card {
+  position: relative; flex: 0 0 38vh; min-height: 18vh; overflow: hidden;
+  border-radius: var(--xbd-r); background: #1e1e1e;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.xbd-news-card.xbd-focused, .xbd-news-card.gpfocus, .xbd-news-card.gpfocuswithin,
+.xbd-news-card:focus, .xbd-news-card:focus-visible {
+  z-index: 1; transform: scale(1.03);
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.85), 0 0 0 5px var(--xbd-f), 0 6px 16px rgba(0,0,0,0.5);
+}
+.xbd-news-art, .xbd-news-art-fallback {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.xbd-news-art-fallback {
+  display: flex; align-items: center; justify-content: center; padding: 2vh;
+  text-align: center; font-size: 2.2vh; font-weight: 700;
+  background: linear-gradient(135deg, #2c2c2c, #181818);
+}
+.xbd-news-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.9));
+}
+.xbd-news-content {
+  position: absolute; inset: auto 0 0; padding: 1.6vh;
+}
+.xbd-news-source {
+  margin-bottom: 0.6vh; color: rgba(255,255,255,0.72);
+  font-size: 1.45vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.xbd-news-title {
+  font-size: 2.15vh; font-weight: 700; line-height: 1.15;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.xbd-news-summary {
+  margin-top: 0.7vh; color: rgba(255,255,255,0.82);
+  font-size: 1.55vh; line-height: 1.25;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.xbd-news-status {
+  display: flex; align-items: center; min-height: 15vh; padding: 0 4vw;
+  color: rgba(255,255,255,0.72); font-size: 1.9vh;
+}
 .xbd-bottom-space { height: 40vh; }
 
 /* ---------- tiles ---------- */
@@ -2510,38 +2563,6 @@ ${s.whatsNew.LibraryHomeWhatsNew}, ${s.friends.LibraryHomeFriends}, ${s.playNext
   display: none !important;
 }`);
     }
-    parts.push(`
-.xbd-native-home-news {
-  position: relative;
-  min-height: 18vh;
-  margin: 2vh 4vw 0;
-  padding: 1.6vh 0 2vh;
-  overflow: visible;
-  border-top: 1px solid rgba(255,255,255,0.12);
-}
-.xbd-native-home-news > *:not(${s.whatsNew.LibraryHomeWhatsNew}):not(:has(${s.whatsNew.LibraryHomeWhatsNew})) {
-  display: none !important;
-}
-.xbd-native-home-news ${s.whatsNew.LibraryHomeWhatsNew} {
-  display: block !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-}
-.xbd-native-home-news ${s.whatsNew.LibraryHomeWhatsNew} > * {
-  max-width: none !important;
-}
-.xbd-native-home-news.gpfocus, .xbd-native-home-news.gpfocuswithin, .xbd-native-home-news:focus, .xbd-native-home-news:focus-visible,
-.xbd-native-home-news .gpfocus, .xbd-native-home-news .gpfocuswithin, .xbd-native-home-news :focus-visible {
-  outline: 3px solid var(--xbd-f) !important;
-  outline-offset: 4px;
-  border-radius: var(--xbd-r);
-}
-.xbd-native-home-news ${s.friends.LibraryHomeFriends},
-.xbd-native-home-news ${s.playNext.PlayNextCarousel} {
-  display: none !important;
-}
-`);
     return parts.join("\n");
 }
 
@@ -2613,14 +2634,14 @@ function GameInfo({ app }) {
         return null;
     const toBeat = hltb?.main ? t.hltbToBeat(formatDuration(hltb.main)) : "";
     const sub = [lastPlayedText(app), playtimeText(app), toBeat].filter(Boolean).join("  ·  ");
-    return (SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: t.jumpBackIn }), SP_JSX.jsx(Art, { className: "xbd-info-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-info-title", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-info-sub", children: sub })] }, app.appid));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Art, { className: "xbd-info-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-info-title", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-info-sub", children: sub })] }, app.appid));
 }
 /**
  * All the tiles. Memoized with stable props, so moving the focus only re-renders the background
  * and the game info, not every tile (each one is a Steam focus node, which is costly to update).
  */
 const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goTab, onTopRow, onLowerRow }) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: () => onTopRow(), onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: () => onTopRow(), onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { className: "xbd-home-top-row", children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: () => onTopRow(), onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: () => onTopRow(), onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
                     { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, go: () => goTab("games") },
                     { icon: SP_JSX.jsx(FaSteam, {}), label: t.steamLibrary, go: () => DFL.Navigation.Navigate(ROUTES.library) },
                     { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, go: () => goTab("store") },
@@ -2630,21 +2651,65 @@ const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goT
                     { icon: SP_JSX.jsx(MdSettings, {}), label: t.settings, go: () => DFL.Navigation.Navigate(ROUTES.settings) },
                 ].map((s) => (SP_JSX.jsx(ActionTile, { icon: s.icon, label: s.label, size: "small", onFocus: onLowerRow, onActivate: s.go }, s.label))) }))] }));
 });
-let nativeHomeChildren;
-let nativeHomeProps;
-function NativeHomeNews() {
-    const source = nativeHomeChildren;
-    if (!source)
-        return null;
-    let content;
-    try {
-        content = typeof source === "function" ? SP_JSX.jsx(source, nativeHomeProps ?? {}) : source;
-    }
-    catch (e) {
-        console.error("[x-style-launcher] Steam What's new could not be rendered", e);
-        return null;
-    }
-    return (SP_JSX.jsx(DFL.Focusable, { className: "xbd-native-home-news", "flow-children": "column", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, preferredFocus: false, noFocusRing: true, children: SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-news", fallback: () => null, children: content }) }));
+const NEWS_APP_LIMIT = 24;
+function useSteamNews(apps) {
+    const ids = SP_REACT.useMemo(() => [...new Set(apps.map((app) => Number(app.appid)).filter((appid) => Number.isInteger(appid) && appid > 0))].slice(0, NEWS_APP_LIMIT), [apps]);
+    const key = ids.join(",");
+    const [state, setState] = SP_REACT.useState({ items: [], loading: ids.length > 0 });
+    SP_REACT.useEffect(() => {
+        let alive = true;
+        setState({ items: [], loading: ids.length > 0 });
+        if (!ids.length)
+            return () => {
+                alive = false;
+            };
+        const byId = new Map(apps.map((app) => [Number(app.appid), app]));
+        fetchSteamNews(ids, 10).then((news) => {
+            if (!alive)
+                return;
+            const unique = new Map();
+            for (const item of Array.isArray(news) ? news : []) {
+                const app = byId.get(Number(item?.appid));
+                const gid = String(item?.gid ?? "");
+                if (app && gid && !unique.has(gid))
+                    unique.set(gid, { item, app });
+            }
+            const items = [...unique.values()].sort((a, b) => Number(b.item.date ?? 0) - Number(a.item.date ?? 0));
+            setState({ items, loading: false });
+        }).catch((e) => {
+            if (!alive)
+                return;
+            console.warn("[x-style-launcher] Steam news unavailable", e);
+            setState({ items: [], loading: false });
+        });
+        return () => {
+            alive = false;
+        };
+    }, [key]);
+    return state;
+}
+function newsDate(value) {
+    const timestamp = Number(value) * 1000;
+    if (!Number.isFinite(timestamp) || timestamp <= 0)
+        return "";
+    return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(timestamp));
+}
+function newsText(value) {
+    if (!value)
+        return "";
+    const element = document.createElement("div");
+    element.innerHTML = String(value);
+    return (element.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+function NewsCard({ entry }) {
+    const { item, app } = entry;
+    const summary = newsText(item.contents).slice(0, 180);
+    const source = [app.display_name, item.feedlabel || item.author, newsDate(item.date)].filter(Boolean).join(" · ");
+    return (SP_JSX.jsxs(DFL.Focusable, { className: "xbd-news-card", focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: false, onActivate: item.url ? () => DFL.Navigation.NavigateToSteamWeb(item.url) : undefined, onOKActionDescription: t.newsOpen, children: [SP_JSX.jsx(Art, { className: "xbd-news-art", sources: [...heroUrls(app), ...portraitUrls(app)], fallback: SP_JSX.jsx("div", { className: "xbd-news-art-fallback", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-news-shade" }), SP_JSX.jsxs("div", { className: "xbd-news-content", children: [SP_JSX.jsx("div", { className: "xbd-news-source", children: source }), SP_JSX.jsx("div", { className: "xbd-news-title", children: item.title }), summary && SP_JSX.jsx("div", { className: "xbd-news-summary", children: summary })] })] }));
+}
+function HomeNews({ apps }) {
+    const { items, loading } = useSteamNews(apps);
+    return (SP_JSX.jsxs("section", { className: "xbd-section xbd-news-section", children: [SP_JSX.jsx("h2", { className: "xbd-section-title", children: t.newsTitle }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-row xbd-news-row", "flow-children": "row", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: loading ? (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsLoading })) : items.length ? (items.map((entry) => (SP_JSX.jsx(NewsCard, { entry: entry }, entry.item.gid)))) : (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsEmpty })) })] }));
 }
 function HomeTab({ goTab }) {
     const settings = useSettings();
@@ -2671,6 +2736,40 @@ function HomeTab({ goTab }) {
     const [backdrop, setBackdrop] = SP_REACT.useState(recents[0]);
     const [lowered, setLowered] = SP_REACT.useState(false);
     const scroller = SP_REACT.useRef(null);
+    const initialFocusDone = SP_REACT.useRef(false);
+    const startedWithoutGames = SP_REACT.useRef(recents.length === 0);
+    const newsApps = SP_REACT.useMemo(() => {
+        const seen = new Set();
+        const candidates = [...recentApps(RECENT_COUNT * 3), ...installedApps().sort(byRecent), ...allGameApps().sort(byRecent)];
+        return candidates.filter((app) => {
+            if (seen.has(app.appid))
+                return false;
+            seen.add(app.appid);
+            return true;
+        }).slice(0, NEWS_APP_LIMIT);
+    }, [settings.apps, settings.showAppsInGames, catalogRevision]);
+    SP_REACT.useEffect(() => {
+        const shouldFocus = !initialFocusDone.current || (startedWithoutGames.current && recents.length > 0);
+        if (!shouldFocus)
+            return undefined;
+        initialFocusDone.current = true;
+        if (recents.length > 0)
+            startedWithoutGames.current = false;
+        const timeout = window.setTimeout(() => {
+            const root = scroller.current;
+            const target = recents.length > 0
+                ? root?.querySelector(".xbd-home-top-row .xbd-game-tile")
+                : root?.querySelector(".xbd-home-top-row .xbd-tile-accent");
+            target?.focus();
+        }, 40);
+        return () => window.clearTimeout(timeout);
+    }, [recents.length]);
+    SP_REACT.useEffect(() => {
+        if (!focused && recents[0]) {
+            setFocused(recents[0]);
+            setBackdrop(recents[0]);
+        }
+    }, [recents, focused]);
     SP_REACT.useEffect(() => {
         const t = window.setTimeout(() => setBackdrop(focused), BACKDROP_DELAY_MS);
         return () => window.clearTimeout(t);
@@ -2688,7 +2787,7 @@ function HomeTab({ goTab }) {
         if (section && s)
             s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
     }, []);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsx("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(NativeHomeNews, {}), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: [SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: t.jumpBackIn }), SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused })] })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
 }
 
 const TABS = [
@@ -2737,6 +2836,12 @@ function XboxShell({ initialTab = "home" }) {
     // Moving to another tab unmounts the focused tile, so hand focus to the new page's first item.
     SP_REACT.useEffect(() => {
         const t = window.setTimeout(() => {
+            if (tab === "home") {
+                const home = root.current?.querySelector(".xbd-tab-home");
+                const target = home?.querySelector(".xbd-home-top-row .xbd-game-tile, .xbd-home-top-row .xbd-tile-accent");
+                target?.focus();
+                return;
+            }
             try {
                 contentNav.current?.TakeFocus?.();
             }
@@ -2744,13 +2849,8 @@ function XboxShell({ initialTab = "home" }) {
                 console.error("[x-style-launcher] TakeFocus failed", e);
             }
             const focused = root.current?.querySelector(`.${FOCUSED_CLASS}, .gpfocus, .gpfocuswithin`);
-            const active = root.current?.ownerDocument?.activeElement;
-            if (focused?.closest(".xbd-native-home-news") || active?.closest?.(".xbd-native-home-news")) {
-                root.current?.querySelector(".xbd-tab-home .xbd-section:first-of-type .xbd-tile")?.focus();
-            }
-            else if (!focused) {
-                root.current?.querySelector(".xbd-page .xbd-tile, .xbd-page .xbd-card, .xbd-page .xbd-side-item, .xbd-native-home-news [tabindex]")?.focus();
-            }
+            if (!focused)
+                root.current?.querySelector(".xbd-page .xbd-tile, .xbd-page .xbd-card, .xbd-page .xbd-side-item")?.focus();
         }, 30);
         return () => window.clearTimeout(t);
     }, [tab]);
@@ -2861,8 +2961,6 @@ function syncHomePatch() {
     const want = !unloaded && settings.enabled && settings.xboxHome;
     if (want && !homePatch) {
         homePatch = routerHook.addPatch(HOME_ROUTE, (props) => {
-            nativeHomeChildren = props.children;
-            nativeHomeProps = props;
             return {
                 ...props,
                 children: (SP_JSX.jsx(Fallback, { fallback: props.children, children: SP_JSX.jsx(XboxShell, { initialTab: "home" }) })),
@@ -2872,8 +2970,6 @@ function syncHomePatch() {
     else if (!want && homePatch) {
         routerHook.removePatch(HOME_ROUTE, homePatch);
         homePatch = undefined;
-        nativeHomeChildren = undefined;
-        nativeHomeProps = undefined;
     }
 }
 function syncLaunchGameInfoPatch() {

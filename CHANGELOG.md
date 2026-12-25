@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Replaced the blank Steam Home news subtree with plugin-owned What's new cards backed by Steam's official `ISteamNews/GetNewsForApp` API and Decky-side caching.
+- Made the first Home focus deterministic: it starts on the first top-row game, or the visible My games & apps tile when there are no games.
+- Kept **Jump back in** as a static section heading outside the changing game logo and details.
+
 ## 1.0.2
 
 - Fixed first-launch Home focus so it starts on a visible top-row control instead of an empty What's new target.
