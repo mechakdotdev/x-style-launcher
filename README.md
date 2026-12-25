@@ -76,7 +76,7 @@ Enable only one X-style Launcher variant at a time because plugins that replace 
 
 ### Apps workflow
 
-Steam does not expose a reliable native flag for placing an arbitrary game in the Apps view. On any game tile, press **SELECT** (View) to open Options, choose **Add to apps**, and the game appears under **My games & apps → Apps**. Use the same menu's **Remove from apps** action to take it out again. The list is stored in the plugin settings file and does not change Steam's own library collections.
+Steam does not expose a reliable native flag for placing an arbitrary game in the Apps view. On any game tile, press **SELECT** (View) to open Options, choose **Add to apps**, and the game appears under **My games & apps → Apps**. By default it is removed from X-style Launcher's **Games** view and Home's **Recently played** row, while remaining available in general Installed, Favorites, pinned and Steam recent data. Use **Remove from apps** to restore it to those filtered views. The list is stored in the plugin settings file and does not change Steam's own library collections. Enable **Show Apps in Home and Games** in the plugin settings to include flagged games in Home's Recently played row and Games/collection views.
 
 ### Controls
 
@@ -106,6 +106,7 @@ Everything lives in the plugin's panel in Quick Access. Your choices are saved t
 | Menu effects | on | Light animations in those menus |
 | Clean home screen | off | Hides What's New, Friends and Recommended (on Steam's home) |
 | Steam What's new | on | Shows Steam's original Home news section below Shortcuts |
+| Show Apps in Home and Games | off | Includes games marked as Apps in Home's Recently played row and My games & apps Games/collection views |
 | Time to beat (HowLongToBeat) | on | Shows HowLongToBeat times on the game page and Home |
 | Main row | Recently played | What fills Home's big first row |
 | Home rows | Pinned, Installed, Shortcuts | Which rows Home shows, plus one extra collection |
