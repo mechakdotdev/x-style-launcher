@@ -43,12 +43,12 @@
 ## 📦 Install
 
 <p align="center">
-  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.4/x-style-launcher.zip">
+  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.5/x-style-launcher.zip">
     <img src="https://img.shields.io/badge/Download-x--style--launcher.zip-107C10?style=for-the-badge&logo=steamdeck&logoColor=white" alt="Download x-style-launcher.zip" height="44">
   </a>
 </p>
 
-1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.4/x-style-launcher.zip)** on your Deck (save it in Downloads).
+1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.5/x-style-launcher.zip)** on your Deck (save it in Downloads).
 2. Open Quick Access (`…`) → **Decky** → ⚙️ → **General** and turn on **Developer mode**.
 3. Under **Developer → Install Plugin from ZIP**, pick the file from Downloads. Done.
 
@@ -60,7 +60,7 @@ Enable only one X-style Launcher variant at a time because plugins that replace 
 
 | | |
 |---|---|
-| 🏠 **X-style home screen** | Replaces Steam's home. The focused game's art fills the screen, with a static **Jump back in** heading above its logo and “Played today · 42 h played”. The focused game tile is larger, and the row ends with **My games & apps** and **Store**. Below come **Pinned**, **Installed**, **Shortcuts** and plugin-owned **What's new** cards. |
+| 🏠 **X-style home screen** | Replaces Steam's home. The focused game's art fills the screen, with a static **Welcome back, [Steam display name]** greeting above its logo and “Played today · 42 h played”. The focused game tile is larger, and the row ends with **My games & apps** and **Store**. Below come **Pinned**, **Installed**, **Shortcuts** and plugin-owned **What's new** cards. |
 | 🔀 **LB / RB tabs** | **Home · My games & apps · Store · Community · System** across the top. LB and RB switch tabs, **B** goes back to Home. |
 | 🎯 **Game page** | Press **Y** on any tile for an Xbox-style game hub: full-screen art, logo, a big **Play** button (or **Install** / **Resume**), Steam Deck compatibility, Metacritic and size badges, an About panel, and cards for Achievements (with progress), Manage game, Controller, Store page and Steam's own page. |
 | 📌 **Pin to Home** | Press **X** on any tile (or the pin button on the game page) to pin or unpin it. Pinned games fill the **Pinned** row; until you pin something, your Steam Favorites stand in. |

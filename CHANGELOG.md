@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Switched the static Home hero heading to a Steam profile greeting, with a safe generic fallback when the client profile is unavailable.
+- Cleared game focus and art when non-game Home actions are focused, restoring the configured default background until a game is focused again.
+- Increased the greeting size and added a small top margin while keeping the fixed hero slot.
+
 ## 1.0.4
 
 - Stabilized the Home hero geometry with a fixed **Jump back in** heading slot, so logo aspect ratios and missing logos no longer move the heading.
