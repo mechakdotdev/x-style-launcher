@@ -1048,6 +1048,7 @@ function openGameMenu(app, anchor, onGamePage = false) {
 }
 
 const FOCUSED_CLASS = "xbd-focused";
+const NATIVE_FOCUS_CLASSES = ["gpfocus", "gpfocuswithin"];
 /** Room kept between a focused tile and the edge of its row or grid, in px. */
 const EDGE_PAD = 48;
 /** An <img> that walks through candidate URLs until one loads, then shows `fallback`. */
@@ -1085,8 +1086,12 @@ function useFocusReveal(root) {
         const observer = new MutationObserver((records) => {
             for (const rec of records) {
                 const target = rec.target;
-                const was = (rec.oldValue ?? "").split(" ").includes(FOCUSED_CLASS);
-                if (was || !target.classList.contains(FOCUSED_CLASS))
+                const hadFocus = (className) => {
+                    const classes = (className ?? "").split(/\s+/);
+                    return classes.includes(FOCUSED_CLASS) || NATIVE_FOCUS_CLASSES.some((name) => classes.includes(name));
+                };
+                const was = hadFocus(rec.oldValue);
+                if (was || !hadFocus(target.className))
                     continue;
                 const row = target.closest(".xbd-row");
                 if (row)
@@ -1615,7 +1620,7 @@ const XBOX_CSS = `
   padding: 1.4vh; text-align: center; font-size: 2.1vh; font-weight: 600;
   background: linear-gradient(135deg, #2c2c2c, #181818);
 }
-.xbd-tile.xbd-focused {
+.xbd-tile.xbd-focused, .xbd-tile.gpfocus, .xbd-tile.gpfocuswithin, .xbd-tile:focus, .xbd-tile:focus-visible {
   z-index: 1; transform: scale(1.05);
   box-shadow: 0 0 0 2px rgba(0,0,0,0.85), 0 0 0 5px var(--xbd-f), 0 6px 16px rgba(0,0,0,0.5);
 }
@@ -1625,7 +1630,7 @@ const XBOX_CSS = `
   border-radius: 0 0 var(--xbd-r) var(--xbd-r); background: linear-gradient(transparent, rgba(0,0,0,0.88));
   opacity: 0; transition: opacity 150ms ease;
 }
-.xbd-tile.xbd-focused .xbd-tile-name { opacity: 1; }
+.xbd-tile.xbd-focused .xbd-tile-name, .xbd-tile.gpfocus .xbd-tile-name, .xbd-tile.gpfocuswithin .xbd-tile-name, .xbd-tile:focus .xbd-tile-name, .xbd-tile:focus-visible .xbd-tile-name { opacity: 1; }
 .xbd-tile-action .xbd-tile-name, .xbd-tile-accent .xbd-tile-name { display: none; }
 .xbd-not-installed .xbd-cover { opacity: 0.6; }
 .xbd-badge {
@@ -1637,7 +1642,7 @@ const XBOX_CSS = `
   padding: 1.6vh; background: rgba(44,44,44,0.94);
 }
 .xbd-tile-accent .xbd-action { background: var(--xbd-a); }
-.xbd-tile-action.xbd-focused .xbd-action { background: rgba(74,74,74,0.95); }
+.xbd-tile-action.xbd-focused .xbd-action, .xbd-tile-action.gpfocus .xbd-action, .xbd-tile-action.gpfocuswithin .xbd-action, .xbd-tile-action:focus .xbd-action, .xbd-tile-action:focus-visible .xbd-action { background: rgba(74,74,74,0.95); }
 .xbd-action-icon { font-size: 5vh; line-height: 1; }
 .xbd-action-icon svg { display: block; }
 .xbd-action-label { font-size: 1.9vh; font-weight: 600; line-height: 1.2; }
@@ -1654,7 +1659,7 @@ const XBOX_CSS = `
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .xbd-side-item.xbd-active { color: #fff; background: rgba(255,255,255,0.08); box-shadow: inset 3px 0 0 var(--xbd-a); }
-.xbd-side-item.xbd-focused { background: #fff; color: #000; }
+.xbd-side-item.xbd-focused, .xbd-side-item.gpfocus, .xbd-side-item.gpfocuswithin, .xbd-side-item:focus, .xbd-side-item:focus-visible { background: #fff; color: #000; }
 .xbd-side-icon { display: flex; font-size: 2.6vh; }
 .xbd-side-sep { flex: 0 0 auto; height: 1px; margin: 1vh 0; background: rgba(255,255,255,0.12); }
 .xbd-mg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -1680,7 +1685,7 @@ const XBOX_CSS = `
   background: rgba(44,44,44,0.9); transition: transform 150ms ease, box-shadow 150ms ease;
 }
 .xbd-card-accent { background: var(--xbd-a); }
-.xbd-card.xbd-focused {
+.xbd-card.xbd-focused, .xbd-card.gpfocus, .xbd-card.gpfocuswithin, .xbd-card:focus, .xbd-card:focus-visible {
   transform: scale(1.03);
   box-shadow: 0 0 0 2px rgba(0,0,0,0.85), 0 0 0 5px var(--xbd-f), 0 6px 16px rgba(0,0,0,0.5);
 }
@@ -2509,6 +2514,12 @@ ${s.whatsNew.LibraryHomeWhatsNew}, ${s.friends.LibraryHomeFriends}, ${s.playNext
 }
 .xbd-native-home-news ${s.whatsNew.LibraryHomeWhatsNew} > * {
   max-width: none !important;
+}
+.xbd-native-home-news.gpfocus, .xbd-native-home-news.gpfocuswithin, .xbd-native-home-news:focus, .xbd-native-home-news:focus-visible,
+.xbd-native-home-news .gpfocus, .xbd-native-home-news .gpfocuswithin, .xbd-native-home-news :focus-visible {
+  outline: 3px solid var(--xbd-f) !important;
+  outline-offset: 4px;
+  border-radius: var(--xbd-r);
 }
 .xbd-native-home-news ${s.friends.LibraryHomeFriends},
 .xbd-native-home-news ${s.playNext.PlayNextCarousel} {

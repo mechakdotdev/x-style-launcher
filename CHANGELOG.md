@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Restored visible focus styling for D-pad, controller and keyboard focus across Home tiles, buttons, My games & apps, and What's new.
+- Kept Home navigation state when moving between sections and returning from My games & apps.
+
 ## 1.0.0
 
 - Renamed the plugin to **X-style Launcher** and removed beta branding.
