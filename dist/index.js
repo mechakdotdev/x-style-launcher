@@ -281,16 +281,6 @@ const pt = {
     deckPlayable: "Jogável",
     deckUnsupported: "Não suportado",
     onDisk: (size) => `${size} no disco`,
-    // HowLongToBeat
-    hltbLabel: "Tempo para zerar (HowLongToBeat)",
-    hltbDesc: "Busca no HowLongToBeat quanto tempo leva para terminar o jogo e mostra na página do jogo e no Início.",
-    hltbMain: "História",
-    hltbPlus: "História + extras",
-    hltbFull: "100%",
-    hltbToBeat: (time) => `≈ ${time} para zerar`,
-    hltbSource: "HowLongToBeat",
-    hltbProgress: (pct) => `Você já jogou ${pct}% do tempo da história`,
-    hltbBeyond: "Você já passou do tempo da história",
     // Pins and home rows
     effectsLabel: "Efeitos visuais nos menus",
     effectsDesc: "Animações leves no menu Steam, no Acesso Rápido e no menu de energia.",
@@ -441,15 +431,6 @@ const en = {
     deckPlayable: "Playable",
     deckUnsupported: "Unsupported",
     onDisk: (size) => `${size} on disk`,
-    hltbLabel: "Time to beat (HowLongToBeat)",
-    hltbDesc: "Looks up on HowLongToBeat how long the game takes to finish and shows it on the game page and Home.",
-    hltbMain: "Main story",
-    hltbPlus: "Main + extras",
-    hltbFull: "Completionist",
-    hltbToBeat: (time) => `≈ ${time} to beat`,
-    hltbSource: "HowLongToBeat",
-    hltbProgress: (pct) => `You've played ${pct}% of the main story time`,
-    hltbBeyond: "You've played past the main story time",
     effectsLabel: "Menu effects",
     effectsDesc: "Light animations in the Steam menu, Quick Access and power menu.",
     pin: "Pin to Home",
@@ -945,7 +926,6 @@ const DEFAULT_SETTINGS = {
     hideShelves: false,
     font: true,
     effects: true,
-    hltb: true,
     pins: [],
     rowPinned: true,
     rowInstalled: true,
@@ -1484,56 +1464,6 @@ function MdStar (props) {
   return GenIcon({"attr":{"viewBox":"0 0 24 24"},"child":[{"tag":"path","attr":{"fill":"none","d":"M0 0h24v24H0z"},"child":[]},{"tag":"path","attr":{"d":"M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4zm3-2H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1c.55 0 1-.45 1-1s-.45-1-1-1"},"child":[]}]})(props);
 }
 
-const fetchTimes = callable("hltb_times");
-/** One lookup per game per session; the backend also keeps a week-long cache on disk. */
-const cache = new Map();
-function lookup(app) {
-    let p = cache.get(app.appid);
-    if (!p) {
-        p = fetchTimes(app.appid, app.display_name).catch(() => null);
-        cache.set(app.appid, p);
-        // Don't hold on to a miss for the whole session: it may have been a network hiccup, and the
-        // backend already caches real "not found" answers for a day.
-        p.then((r) => {
-            if (!r)
-                cache.delete(app.appid);
-        });
-    }
-    return p;
-}
-/**
- * Times for `app`, once it has stayed the same for `delayMs` (so flicking through tiles on the
- * home screen doesn't fire a lookup for every one of them).
- */
-function useHltb(app, delayMs = 0) {
-    const [times, setTimes] = SP_REACT.useState(null);
-    SP_REACT.useEffect(() => {
-        setTimes(null);
-        if (!app || !getSettings().hltb)
-            return;
-        let alive = true;
-        const timer = window.setTimeout(() => {
-            lookup(app).then((r) => {
-                if (alive)
-                    setTimes(r);
-            });
-        }, delayMs);
-        return () => {
-            alive = false;
-            window.clearTimeout(timer);
-        };
-    }, [app?.appid, delayMs]);
-    return times;
-}
-/** "45 min", "12 h", "12½ h". */
-function formatDuration(seconds) {
-    if (seconds < 3600)
-        return `${Math.max(1, Math.round(seconds / 60))} min`;
-    const halves = Math.round(seconds / 1800);
-    const whole = Math.floor(halves / 2);
-    return halves % 2 ? `${whole}½ h` : `${whole} h`;
-}
-
 /**
  * Styles for the plugin's own screens (tab bar, home, "Meus jogos e apps", card tabs). Sizes are in vh so the
  * layout holds on the Deck screen (800px tall) and when docked. Colors come from the theme's
@@ -1608,7 +1538,9 @@ const XBOX_CSS = `
 .xbd-hero-space.xbd-hero-empty { height: calc(46px + 7vh); }
 .xbd-hero-empty + .xbd-section { margin-top: 0 !important; }
 .xbd-info { position: absolute; left: 4vw; bottom: 1.5vh; max-width: 48vw; animation: xbd-rise 350ms ease both; }
-.xbd-info-heading { margin-bottom: 0.8vh; font-size: 2.4vh; font-weight: 600; }
+.xbd-info-heading { height: 3.2vh; margin-bottom: 0.8vh; display: flex; align-items: flex-end; font-size: 2.4vh; font-weight: 600; }
+.xbd-info-content { height: 20vh; display: flex; flex-direction: column; justify-content: flex-end; }
+.xbd-hero-empty .xbd-info-content { height: 0; }
 .xbd-info-logo {
   display: block; max-width: 34vw; max-height: 15vh;
   object-fit: contain; object-position: left bottom;
@@ -1835,17 +1767,6 @@ const XBOX_CSS = `
 .xbd-gp-about-meta { margin-top: 1.2vh; font-size: 1.7vh; opacity: 0.8; }
 
 .xbd-gp-pinned { background: var(--xbd-a); }
-.xbd-gp-hltb {
-  margin-top: 1.6vh; padding: 1.4vh 1.8vh; max-width: 46vh; border-radius: var(--xbd-r);
-  background: rgba(12,12,12,0.62);
-}
-.xbd-gp-hltb-stats { display: flex; align-items: flex-end; gap: 2.6vh; }
-.xbd-gp-hltb-value { font-size: 2.6vh; font-weight: 700; line-height: 1.1; }
-.xbd-gp-hltb-label { font-size: 1.5vh; opacity: 0.75; white-space: nowrap; }
-.xbd-gp-hltb-source { margin-left: auto; font-size: 1.3vh; opacity: 0.5; align-self: flex-start; }
-.xbd-gp-hltb .xbd-gp-progress { margin-top: 1.2vh; }
-.xbd-gp-hltb-note { margin-top: 0.6vh; font-size: 1.5vh; opacity: 0.8; }
-
 /* ---------- Customize Home ---------- */
 .xbd-customize {
   background: radial-gradient(ellipse at 10% -20%, color-mix(in srgb, var(--xbd-a) 30%, #0b0b0b) 0%, #0b0b0b 60%);
@@ -1876,23 +1797,10 @@ function deckBadge(category) {
 function ActionCard({ icon, title, description, progress, onActivate, }) {
     return (SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-card", focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: onActivate, onOKActionDescription: t.open, children: [SP_JSX.jsx("div", { className: "xbd-gp-card-icon", children: icon }), SP_JSX.jsx("div", { className: "xbd-gp-card-title", children: title }), SP_JSX.jsx("div", { className: "xbd-gp-card-desc", children: description }), progress !== undefined && (SP_JSX.jsx("div", { className: "xbd-gp-progress", children: SP_JSX.jsx("div", { style: { width: `${Math.round(progress * 100)}%` } }) }))] }));
 }
-/** HowLongToBeat's three times, plus how far the player's own playtime is into the main story. */
-function HltbPanel({ times, playedMinutes }) {
-    const stats = [
-        { label: t.hltbMain, value: times.main },
-        { label: t.hltbPlus, value: times.plus },
-        { label: t.hltbFull, value: times.full },
-    ].filter((s) => s.value > 0);
-    if (!stats.length)
-        return null;
-    const pct = times.main ? Math.round(((playedMinutes * 60) / times.main) * 100) : 0;
-    return (SP_JSX.jsxs("div", { className: "xbd-gp-hltb", children: [SP_JSX.jsxs("div", { className: "xbd-gp-hltb-stats", children: [stats.map((s) => (SP_JSX.jsxs("div", { className: "xbd-gp-hltb-stat", children: [SP_JSX.jsx("div", { className: "xbd-gp-hltb-value", children: formatDuration(s.value) }), SP_JSX.jsx("div", { className: "xbd-gp-hltb-label", children: s.label })] }, s.label))), SP_JSX.jsx("div", { className: "xbd-gp-hltb-source", children: t.hltbSource })] }), pct > 0 && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "xbd-gp-progress", children: SP_JSX.jsx("div", { style: { width: `${Math.min(pct, 100)}%` } }) }), SP_JSX.jsx("div", { className: "xbd-gp-hltb-note", children: pct >= 100 ? t.hltbBeyond : t.hltbProgress(pct) })] }))] }));
-}
 function GameHub({ app }) {
     const root = SP_REACT.useRef(null);
     const [details, setDetails] = SP_REACT.useState();
     useFocusReveal(root);
-    const hltb = useHltb(app);
     const pinned = useSettings().pins.includes(app.appid);
     const rootVars = useRootVars();
     SP_REACT.useEffect(() => {
@@ -1921,7 +1829,7 @@ function GameHub({ app }) {
     return (SP_JSX.jsxs("div", { className: "xbd-root xbd-game", ref: root, style: rootVars, children: [SP_JSX.jsx("style", { children: XBOX_CSS }), SP_JSX.jsxs("div", { className: "xbd-backdrop", children: [SP_JSX.jsx(Art, { className: "xbd-backdrop-img", sources: heroUrls(app) }), SP_JSX.jsx("div", { className: "xbd-gp-shade" })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-body", "flow-children": "column", onCancelButton: () => DFL.Navigation.NavigateBack(), onButtonDown: (e) => {
                     if (e.detail?.button === DFL.GamepadButton.SELECT)
                         openGameMenu(app, e.target ?? undefined, true);
-                }, actionDescriptionMap: { [DFL.GamepadButton.SELECT]: t.options }, children: [SP_JSX.jsxs("div", { className: "xbd-gp-head", children: [SP_JSX.jsx(Art, { className: "xbd-gp-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-gp-title", children: app.display_name }) }), sub && SP_JSX.jsx("div", { className: "xbd-gp-sub", children: sub }), SP_JSX.jsxs("div", { className: "xbd-gp-badges", children: [running && SP_JSX.jsx("span", { className: "xbd-gp-badge xbd-gp-badge-accent", children: t.running }), deck && (SP_JSX.jsxs("span", { className: `xbd-gp-badge xbd-gp-deck-${deck.kind}`, children: [SP_JSX.jsx(MdCheckCircle, {}), " Steam Deck \u00B7 ", deck.label] })), !!app.metacritic_score && SP_JSX.jsxs("span", { className: "xbd-gp-badge", children: ["Metacritic ", app.metacritic_score] }), size && SP_JSX.jsx("span", { className: "xbd-gp-badge", children: t.onDisk(size) })] }), hltb && SP_JSX.jsx(HltbPanel, { times: hltb, playedMinutes: app.minutes_playtime_forever ?? 0 })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-actions", "flow-children": "row", children: [SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-play", focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: true, onActivate: primary.go, onOKActionDescription: primary.label, children: [primary.icon, SP_JSX.jsx("span", { children: primary.label })] }), SP_JSX.jsx(DFL.Focusable, { className: `xbd-gp-more ${pinned ? "xbd-gp-pinned" : ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => pinWithToast(app), onOKActionDescription: pinned ? t.unpin : t.pin, children: pinned ? SP_JSX.jsx(MdPushPin, {}) : SP_JSX.jsx(MdOutlinePushPin, {}) }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-gp-more", focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => openSteamPage(app), onOKActionDescription: t.steamPage, children: SP_JSX.jsx(FaSteam, {}) })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-row xbd-gp-cards", "flow-children": "row", children: [!shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdEmojiEvents, {}), title: t.achievements, description: total ? t.achievementsCount(got, total) : t.achievementsNone, progress: total ? got / total : undefined, onActivate: () => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdTune, {}), title: t.manageGame, description: t.manageGameDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/properties`) }), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdSportsEsports, {}), title: t.controller, description: t.controllerDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/controllerconfigurator`) }), !shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdStore, {}), title: t.storePage, description: t.storePageDesc, onActivate: () => openStore(`app/${app.appid}`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(FaSteam, {}), title: t.steamPage, description: t.steamPageDesc, onActivate: () => openSteamPage(app) })] })] }), (details?.description || details?.developer) && (SP_JSX.jsxs("aside", { className: "xbd-gp-about", children: [SP_JSX.jsx("div", { className: "xbd-gp-about-title", children: t.about }), details.description && SP_JSX.jsx("p", { children: details.description }), details.developer && (SP_JSX.jsxs("div", { className: "xbd-gp-about-meta", children: [t.developer, ": ", SP_JSX.jsx("b", { children: details.developer })] }))] }))] }));
+                }, actionDescriptionMap: { [DFL.GamepadButton.SELECT]: t.options }, children: [SP_JSX.jsxs("div", { className: "xbd-gp-head", children: [SP_JSX.jsx(Art, { className: "xbd-gp-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-gp-title", children: app.display_name }) }), sub && SP_JSX.jsx("div", { className: "xbd-gp-sub", children: sub }), SP_JSX.jsxs("div", { className: "xbd-gp-badges", children: [running && SP_JSX.jsx("span", { className: "xbd-gp-badge xbd-gp-badge-accent", children: t.running }), deck && (SP_JSX.jsxs("span", { className: `xbd-gp-badge xbd-gp-deck-${deck.kind}`, children: [SP_JSX.jsx(MdCheckCircle, {}), " Steam Deck \u00B7 ", deck.label] })), !!app.metacritic_score && SP_JSX.jsxs("span", { className: "xbd-gp-badge", children: ["Metacritic ", app.metacritic_score] }), size && SP_JSX.jsx("span", { className: "xbd-gp-badge", children: t.onDisk(size) })] })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-actions", "flow-children": "row", children: [SP_JSX.jsxs(DFL.Focusable, { className: "xbd-gp-play", focusClassName: FOCUSED_CLASS, noFocusRing: true, preferredFocus: true, onActivate: primary.go, onOKActionDescription: primary.label, children: [primary.icon, SP_JSX.jsx("span", { children: primary.label })] }), SP_JSX.jsx(DFL.Focusable, { className: `xbd-gp-more ${pinned ? "xbd-gp-pinned" : ""}`, focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => pinWithToast(app), onOKActionDescription: pinned ? t.unpin : t.pin, children: pinned ? SP_JSX.jsx(MdPushPin, {}) : SP_JSX.jsx(MdOutlinePushPin, {}) }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-gp-more", focusClassName: FOCUSED_CLASS, noFocusRing: true, onActivate: () => openSteamPage(app), onOKActionDescription: t.steamPage, children: SP_JSX.jsx(FaSteam, {}) })] }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-row xbd-gp-cards", "flow-children": "row", children: [!shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdEmojiEvents, {}), title: t.achievements, description: total ? t.achievementsCount(got, total) : t.achievementsNone, progress: total ? got / total : undefined, onActivate: () => DFL.Navigation.Navigate(`/library/app/${app.appid}/achievements/my`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdTune, {}), title: t.manageGame, description: t.manageGameDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/properties`) }), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdSportsEsports, {}), title: t.controller, description: t.controllerDesc, onActivate: () => DFL.Navigation.Navigate(`/app/${app.appid}/controllerconfigurator`) }), !shortcut && (SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(MdStore, {}), title: t.storePage, description: t.storePageDesc, onActivate: () => openStore(`app/${app.appid}`) })), SP_JSX.jsx(ActionCard, { icon: SP_JSX.jsx(FaSteam, {}), title: t.steamPage, description: t.steamPageDesc, onActivate: () => openSteamPage(app) })] })] }), (details?.description || details?.developer) && (SP_JSX.jsxs("aside", { className: "xbd-gp-about", children: [SP_JSX.jsx("div", { className: "xbd-gp-about-title", children: t.about }), details.description && SP_JSX.jsx("p", { children: details.description }), details.developer && (SP_JSX.jsxs("div", { className: "xbd-gp-about-meta", children: [t.developer, ": ", SP_JSX.jsx("b", { children: details.developer })] }))] }))] }));
 }
 /** Route component for /x-style-launcher/game/:appid. */
 function GamePage() {
@@ -2626,14 +2534,10 @@ const LOWER_ROW_ANCHOR = 0.3;
 function Backdrop({ app, dim, background }) {
     return (SP_JSX.jsxs("div", { className: `xbd-backdrop ${dim ? "xbd-dim" : ""} ${app ? "" : `xbd-backdrop-default-${background}`}`, children: [app && SP_JSX.jsx(Art, { className: "xbd-backdrop-img", sources: heroUrls(app) }, app.appid), SP_JSX.jsx("div", { className: "xbd-backdrop-shade" })] }));
 }
-/** Wait for the focus to settle on a game before asking HowLongToBeat about it. */
-const HLTB_DELAY_MS = 700;
 function GameInfo({ app }) {
-    const hltb = useHltb(app, HLTB_DELAY_MS);
     if (!app)
         return null;
-    const toBeat = hltb?.main ? t.hltbToBeat(formatDuration(hltb.main)) : "";
-    const sub = [lastPlayedText(app), playtimeText(app), toBeat].filter(Boolean).join("  ·  ");
+    const sub = [lastPlayedText(app), playtimeText(app)].filter(Boolean).join("  ·  ");
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Art, { className: "xbd-info-logo", sources: logoUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-info-title", children: app.display_name }) }), SP_JSX.jsx("div", { className: "xbd-info-sub", children: sub })] }, app.appid));
 }
 /**
@@ -2787,7 +2691,7 @@ function HomeTab({ goTab }) {
         if (section && s)
             s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
     }, []);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: [SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: t.jumpBackIn }), SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused })] })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: [SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: t.jumpBackIn }), SP_JSX.jsx("div", { className: "xbd-info-content", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) })] })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
 }
 
 const TABS = [
@@ -3027,7 +2931,6 @@ function Content() {
             SP_JSX.jsx(DFL.PanelSection, { children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.enableLabel, description: t.enableDesc, checked: st.enabled, onChange: (enabled) => change({ enabled }) }) }) }),
             SP_JSX.jsxs(DFL.PanelSection, { title: t.screensSection, children: [
                     SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.homeLabel, description: t.homeDesc, checked: st.xboxHome, onChange: (xboxHome) => change({ xboxHome }) }) }),
-                    SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t.hltbLabel, description: t.hltbDesc, checked: st.hltb, onChange: (hltb) => change({ hltb }) }) }),
                     SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.Navigate(MY_GAMES_ROUTE), children: t.openMyGames }) }),
                 ] }),
             st.xboxHome && (SP_JSX.jsxs(DFL.PanelSection, { title: t.homeRowsSection, children: [

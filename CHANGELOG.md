@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Stabilized the Home hero geometry with a fixed **Jump back in** heading slot, so logo aspect ratios and missing logos no longer move the heading.
+- Normalized Steam news results with the requested app ID, fixing valid news items being discarded when the public API omitted that field.
+- Removed the external time-to-beat settings, UI, backend code, cache handling and module files.
+
 ## 1.0.3
 
 - Replaced the blank Steam Home news subtree with plugin-owned What's new cards backed by Steam's official `ISteamNews/GetNewsForApp` API and Decky-side caching.

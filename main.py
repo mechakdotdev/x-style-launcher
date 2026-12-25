@@ -8,25 +8,13 @@ import urllib.request
 
 import decky
 
-from hltb_client import HltbClient
-
 SETTINGS_FILE = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
-HLTB_CACHE_FILE = os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "hltb_cache.json")
 NEWS_CACHE_FILE = os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "news_cache.json")
 STEAM_NEWS_URL = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/"
 NEWS_CACHE_TTL = 15 * 60
 
 
 class Plugin:
-    hltb: HltbClient | None = None
-
-    async def hltb_times(self, appid: int, name: str) -> dict | None:
-        """HowLongToBeat times (in seconds) for a game, or None if it isn't found."""
-        if self.hltb is None:
-            self.hltb = HltbClient(HLTB_CACHE_FILE)
-        # The lookup does blocking HTTP; keep it off the loader's event loop.
-        return await asyncio.get_running_loop().run_in_executor(None, self.hltb.get, int(appid), str(name))
-
     async def steam_news(self, appids: list[int], count: int = 10) -> list[dict]:
         """Return recent official Steam news for the supplied library apps."""
         safe_appids = []
@@ -69,7 +57,7 @@ class Plugin:
                 and now - float(cached.get("fetched_at", 0)) < NEWS_CACHE_TTL
                 and isinstance(cached.get("items"), list)
             ):
-                items.extend(cached["items"])
+                items.extend({**item, "appid": int(item.get("appid", appid))} for item in cached["items"] if isinstance(item, dict))
                 continue
 
             params = urllib.parse.urlencode(
@@ -82,7 +70,7 @@ class Plugin:
             )
             request = urllib.request.Request(
                 f"{STEAM_NEWS_URL}?{params}",
-                headers={"User-Agent": "X-style Launcher/1.0"},
+                headers={"User-Agent": "X-style Launcher/1.0.4"},
             )
             try:
                 with urllib.request.urlopen(request, timeout=8) as response:
@@ -91,7 +79,7 @@ class Plugin:
                 if not isinstance(news, list):
                     news = []
                 normalized = [
-                    item
+                    {**item, "appid": appid}
                     for item in news
                     if isinstance(item, dict) and item.get("gid") and item.get("title")
                 ]
