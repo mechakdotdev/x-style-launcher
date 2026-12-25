@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9
+
+- Fixed repeated Home Up/Down navigation by handling direction events on the currently focused tile or What's new card instead of only on the outer scroller.
+- The row-aware handler now uses the event's current focus target after every move and consumes a direction only when the adjacent item actually receives focus.
+
 ## 1.0.8
 
 - Fixed Home vertical navigation so D-pad and left-joystick movement traverses the visible carousel rows, Shortcuts and What's new in order instead of jumping to the visible header.
