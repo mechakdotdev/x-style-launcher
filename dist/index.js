@@ -1570,7 +1570,7 @@ const XBOX_CSS = `
 .xbd-hero-space.xbd-hero-empty { height: calc(46px + 7vh); }
 .xbd-hero-empty + .xbd-section { margin-top: 0 !important; }
 .xbd-info { position: absolute; left: 4vw; bottom: 1.5vh; max-width: 48vw; animation: xbd-rise 350ms ease both; }
-.xbd-info-heading { margin-bottom: 0.8vh; font-size: 2.2vh; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9; text-transform: uppercase; }
+.xbd-info-heading { margin-bottom: 0.8vh; font-size: 3vh; font-weight: 800; letter-spacing: 0.04em; opacity: 0.9; text-transform: uppercase; }
 .xbd-info-logo {
   display: block; max-width: 34vw; max-height: 15vh;
   object-fit: contain; object-position: left bottom;
