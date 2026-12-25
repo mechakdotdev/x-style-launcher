@@ -897,6 +897,7 @@ function isFavorite(appid) {
 function setFavorite(appid, favorite) {
     try {
         collectionStore.SetAppsAsFavorite([appid], favorite);
+        notifyCatalogChange();
     }
     catch (e) {
         console.error("[x-style-launcher] favorite failed", e);
@@ -960,9 +961,16 @@ const loadSettings = callable("get_settings");
 const saveSettings = callable("set_settings");
 let current = DEFAULT_SETTINGS;
 const listeners = new Set();
+let catalogRevision = 0;
+const catalogListeners = new Set();
 function notify() {
     for (const fn of listeners)
         fn(current);
+}
+function notifyCatalogChange() {
+    catalogRevision++;
+    for (const fn of catalogListeners)
+        fn(catalogRevision);
 }
 const getSettings = () => current;
 /** Loads the saved settings once at plugin start. */
@@ -983,6 +991,14 @@ function updateSettings(patch) {
 function subscribe(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
+}
+function useCatalogRevision() {
+    const [revision, setRevision] = SP_REACT.useState(catalogRevision);
+    SP_REACT.useEffect(() => {
+        catalogListeners.add(setRevision);
+        return () => catalogListeners.delete(setRevision);
+    }, []);
+    return revision;
 }
 /** The current settings, re-rendering the component when they change. */
 function useSettings() {
@@ -1135,8 +1151,8 @@ function GameTile({ app, size, preferredFocus, launchToGame, onFocus, art = "por
     const playable = app.installed || app.app_type === APP_TYPE_SHORTCUT;
     return (SP_JSX.jsx(Tile, { size: size, label: app.display_name, preferredFocus: preferredFocus, onFocus: (el) => onFocus?.(app, el), onActivate: () => launch(app, launchToGame ? { navigateToRunningApp: true } : undefined), onOptions: () => openDetails(app), onSecondary: () => pinWithToast(app), onSelect: (anchor) => openGameMenu(app, anchor), secondaryLabel: isPinned(app.appid) ? t.unpin : t.pin, okLabel: running ? t.resume : playable ? t.play : t.open, className: `xbd-game-tile ${playable ? "" : "xbd-not-installed"}`, badge: running ? SP_JSX.jsx("div", { className: "xbd-badge", children: t.running }) : undefined, children: SP_JSX.jsx(Art, { className: "xbd-cover", sources: art === "hero" ? [...heroUrls(app), ...portraitUrls(app)] : portraitUrls(app), fallback: SP_JSX.jsx("div", { className: "xbd-cover-text", children: app.display_name }) }) }));
 }
-function ActionTile({ icon, label, onActivate, onFocus, size, accent, }) {
-    return (SP_JSX.jsx(Tile, { size: size, label: label, onActivate: onActivate, onFocus: onFocus, okLabel: t.open, className: accent ? "xbd-tile-accent" : "xbd-tile-action", children: SP_JSX.jsxs("div", { className: "xbd-action", children: [SP_JSX.jsx("div", { className: "xbd-action-icon", children: icon }), SP_JSX.jsx("div", { className: "xbd-action-label", children: label })] }) }));
+function ActionTile({ icon, label, onActivate, onFocus, size, accent, preferredFocus, }) {
+    return (SP_JSX.jsx(Tile, { size: size, label: label, preferredFocus: preferredFocus, onActivate: onActivate, onFocus: onFocus, okLabel: t.open, className: accent ? "xbd-tile-accent" : "xbd-tile-action", children: SP_JSX.jsxs("div", { className: "xbd-action", children: [SP_JSX.jsx("div", { className: "xbd-action-icon", children: icon }), SP_JSX.jsx("div", { className: "xbd-action-label", children: label })] }) }));
 }
 /** A wide Xbox card with an icon, title and one line of description. */
 function Card({ icon, title, description, accent, preferredFocus, onActivate, }) {
@@ -2552,6 +2568,7 @@ function SideItem({ icon, label, active, onActivate, onFocus, }) {
 }
 function GamesTab() {
     const settings = useSettings();
+    const catalogRevision = useCatalogRevision();
     const views = SP_REACT.useMemo(() => [
         { id: "games", label: t.viewGames, icon: SP_JSX.jsx(MdSportsEsports, {}), apps: gameApps },
         { id: "apps", label: t.viewApps, icon: SP_JSX.jsx(MdApps, {}), apps: appsView },
@@ -2559,11 +2576,11 @@ function GamesTab() {
         { id: "favorites", label: t.viewFavorites, icon: SP_JSX.jsx(MdStar, {}), apps: favoriteApps },
         { id: "nonsteam", label: t.viewNonSteam, icon: SP_JSX.jsx(MdComputer, {}), apps: nonSteamApps },
         ...userCollections().map((c) => ({ id: `c:${c.id}`, label: c.name, icon: SP_JSX.jsx(MdFolder, {}), apps: () => filterGamesForView(c.apps()) })),
-    ], [settings.apps, settings.showAppsInGames]);
+    ], [settings.apps, settings.showAppsInGames, catalogRevision]);
     const [viewId, setViewId] = SP_REACT.useState("games");
     const [sort, setSort] = SP_REACT.useState("recent");
     const view = views.find((v) => v.id === viewId) ?? views[0];
-    const list = SP_REACT.useMemo(() => view.apps().sort(sort === "recent" ? byRecent : byName), [view, sort]);
+    const list = SP_REACT.useMemo(() => view.apps().sort(sort === "recent" ? byRecent : byName), [view, sort, catalogRevision]);
     const [limit, setLimit] = SP_REACT.useState(GRID_PAGE);
     SP_REACT.useEffect(() => setLimit(GRID_PAGE), [list]);
     const indexOf = SP_REACT.useMemo(() => new Map(list.map((a, i) => [a.appid, i])), [list]);
@@ -2603,7 +2620,7 @@ function GameInfo({ app }) {
  * and the game info, not every tile (each one is a Steam focus node, which is costly to update).
  */
 const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goTab, onTopRow, onLowerRow }) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, onFocus: () => onTopRow(), onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: () => onTopRow(), onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: () => onTopRow(), onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: () => onTopRow(), onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
                     { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, go: () => goTab("games") },
                     { icon: SP_JSX.jsx(FaSteam, {}), label: t.steamLibrary, go: () => DFL.Navigation.Navigate(ROUTES.library) },
                     { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, go: () => goTab("store") },
@@ -2627,12 +2644,13 @@ function NativeHomeNews() {
         console.error("[x-style-launcher] Steam What's new could not be rendered", e);
         return null;
     }
-    return (SP_JSX.jsx(DFL.Focusable, { className: "xbd-native-home-news", "flow-children": "column", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-news", fallback: () => null, children: content }) }));
+    return (SP_JSX.jsx(DFL.Focusable, { className: "xbd-native-home-news", "flow-children": "column", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, preferredFocus: false, noFocusRing: true, children: SP_JSX.jsx(SafeRendererErrorBoundary, { errorKey: "x-style-launcher-news", fallback: () => null, children: content }) }));
 }
 function HomeTab({ goTab }) {
     const settings = useSettings();
+    const catalogRevision = useCatalogRevision();
     const hidden = SP_REACT.useMemo(() => new Set(settings.hiddenHome), [settings.hiddenHome]);
-    const recents = SP_REACT.useMemo(() => topRowApps(settings.topRow, settings.pins, !settings.showAppsInGames).filter((a) => !hidden.has(a.appid)).slice(0, RECENT_COUNT), [settings.topRow, settings.pins, settings.showAppsInGames, hidden]);
+    const recents = SP_REACT.useMemo(() => topRowApps(settings.topRow, settings.pins, !settings.showAppsInGames).filter((a) => !hidden.has(a.appid)).slice(0, RECENT_COUNT), [settings.topRow, settings.pins, settings.apps, settings.showAppsInGames, hidden, catalogRevision]);
     const rows = SP_REACT.useMemo(() => {
         const shown = (apps) => apps.filter((a) => !hidden.has(a.appid)).slice(0, ROW_COUNT);
         const list = [];
@@ -2648,7 +2666,7 @@ function HomeTab({ goTab }) {
         if (extra)
             list.push({ title: extra.name, apps: shown(filterGamesForView(extra.apps().sort(byRecent))) });
         return list;
-    }, [settings.rowPinned, settings.rowInstalled, settings.rowCollection, settings.pins, settings.showAppsInGames, hidden]);
+    }, [settings.rowPinned, settings.rowInstalled, settings.rowCollection, settings.pins, settings.apps, settings.showAppsInGames, hidden, catalogRevision]);
     const [focused, setFocused] = SP_REACT.useState(recents[0]);
     const [backdrop, setBackdrop] = SP_REACT.useState(recents[0]);
     const [lowered, setLowered] = SP_REACT.useState(false);
@@ -2725,7 +2743,12 @@ function XboxShell({ initialTab = "home" }) {
             catch (e) {
                 console.error("[x-style-launcher] TakeFocus failed", e);
             }
-            if (!root.current?.querySelector(`.${FOCUSED_CLASS}`)) {
+            const focused = root.current?.querySelector(`.${FOCUSED_CLASS}, .gpfocus, .gpfocuswithin`);
+            const active = root.current?.ownerDocument?.activeElement;
+            if (focused?.closest(".xbd-native-home-news") || active?.closest?.(".xbd-native-home-news")) {
+                root.current?.querySelector(".xbd-tab-home .xbd-section:first-of-type .xbd-tile")?.focus();
+            }
+            else if (!focused) {
                 root.current?.querySelector(".xbd-page .xbd-tile, .xbd-page .xbd-card, .xbd-page .xbd-side-item, .xbd-native-home-news [tabindex]")?.focus();
             }
         }, 30);

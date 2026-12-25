@@ -43,12 +43,12 @@
 ## 📦 Install
 
 <p align="center">
-  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.1/x-style-launcher.zip">
+  <a href="https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.2/x-style-launcher.zip">
     <img src="https://img.shields.io/badge/Download-x--style--launcher.zip-107C10?style=for-the-badge&logo=steamdeck&logoColor=white" alt="Download x-style-launcher.zip" height="44">
   </a>
 </p>
 
-1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.1/x-style-launcher.zip)** on your Deck (save it in Downloads).
+1. Download **[x-style-launcher.zip](https://github.com/mechakdotdev/x-style-launcher/releases/download/v1.0.2/x-style-launcher.zip)** on your Deck (save it in Downloads).
 2. Open Quick Access (`…`) → **Decky** → ⚙️ → **General** and turn on **Developer mode**.
 3. Under **Developer → Install Plugin from ZIP**, pick the file from Downloads. Done.
 

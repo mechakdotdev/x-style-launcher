@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed first-launch Home focus so it starts on a visible top-row control instead of an empty What's new target.
+- Refreshed Home, Favorites and Apps views immediately after collection or Apps mutations.
+
 ## 1.0.1
 
 - Restored visible focus styling for D-pad, controller and keyboard focus across Home tiles, buttons, My games & apps, and What's new.
