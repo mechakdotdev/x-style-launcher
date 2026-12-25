@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+
+- Fixed Home vertical navigation so D-pad and left-joystick movement traverses the visible carousel rows, Shortcuts and What's new in order instead of jumping to the visible header.
+- Preserved horizontal position when entering the adjacent row and left edge navigation available above the first row or below the last rendered row.
+
 ## 1.0.7
 
 - Coalesced rapid Steam focus mutations into one current-target update per animation frame, preventing stale rerenders and scroll work from interfering with D-pad navigation.

@@ -2670,6 +2670,38 @@ function HomeNews({ apps }) {
     const { items, loading } = useSteamNews(apps);
     return (SP_JSX.jsxs("section", { className: "xbd-section xbd-news-section", children: [SP_JSX.jsx("h2", { className: "xbd-section-title", children: t.newsTitle }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-row xbd-news-row", "flow-children": "row", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: loading ? (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsLoading })) : items.length ? (items.map((entry) => (SP_JSX.jsx(NewsCard, { entry: entry }, entry.item.gid)))) : (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsEmpty })) })] }));
 }
+const HOME_FOCUS_ITEM_SELECTOR = ".xbd-tile, .xbd-news-card, .xbd-card";
+function focusAdjacentHomeRow(scroller, direction) {
+    const items = [...scroller.querySelectorAll(HOME_FOCUS_ITEM_SELECTOR)];
+    const currentItem = items.find((item) => item.classList.contains(FOCUSED_CLASS) ||
+        item.classList.contains("gpfocus") ||
+        item.classList.contains("gpfocuswithin"));
+    const currentRow = currentItem?.closest(".xbd-row");
+    const currentSection = currentRow?.closest(".xbd-section");
+    if (!currentItem || !currentRow || !currentSection)
+        return false;
+    const sections = [...scroller.querySelectorAll(".xbd-section")].filter((section) => section.querySelector(`.xbd-row ${HOME_FOCUS_ITEM_SELECTOR}`));
+    const currentIndex = sections.indexOf(currentSection);
+    if (currentIndex < 0)
+        return false;
+    const targetSection = sections[currentIndex + direction];
+    if (!targetSection)
+        return false;
+    const sourceRect = currentItem.getBoundingClientRect();
+    const sourceX = sourceRect.left + sourceRect.width / 2;
+    const targets = [...targetSection.querySelectorAll(HOME_FOCUS_ITEM_SELECTOR)].filter((item) => item.getClientRects().length > 0);
+    if (!targets.length)
+        return false;
+    const target = targets.reduce((closest, item) => {
+        const rect = item.getBoundingClientRect();
+        const distance = Math.abs(rect.left + rect.width / 2 - sourceX);
+        return !closest || distance < closest.distance ? { item, distance } : closest;
+    }, null)?.item;
+    if (!target)
+        return false;
+    target.focus();
+    return true;
+}
 function HomeTab({ goTab }) {
     const settings = useSettings();
     const catalogRevision = useCatalogRevision();
@@ -2757,7 +2789,17 @@ function HomeTab({ goTab }) {
         if (section && s)
             s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
     }, []);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : topActionFocused ? "xbd-hero-action" : "xbd-hero-empty"}`, children: [SP_JSX.jsx("div", { className: "xbd-info", children: SP_JSX.jsx("div", { className: "xbd-info-content", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }) })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onTopAction: onTopAction, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
+    const onHomeDirection = SP_REACT.useCallback((event) => {
+        const button = event.detail?.button;
+        if (button !== DFL.GamepadButton.DIR_UP && button !== DFL.GamepadButton.DIR_DOWN)
+            return;
+        const direction = button === DFL.GamepadButton.DIR_UP ? -1 : 1;
+        if (!scroller.current || !focusAdjacentHomeRow(scroller.current, direction))
+            return;
+        event.preventDefault?.();
+        event.stopPropagation();
+    }, []);
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, onGamepadDirection: onHomeDirection, children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : topActionFocused ? "xbd-hero-action" : "xbd-hero-empty"}`, children: [SP_JSX.jsx("div", { className: "xbd-info", children: SP_JSX.jsx("div", { className: "xbd-info-content", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }) })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onTopAction: onTopAction, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
 }
 
 const TABS = [
