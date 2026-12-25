@@ -2684,6 +2684,24 @@ function currentHomeItem(scroller, source) {
         item.classList.contains("gpfocus") ||
         item.classList.contains("gpfocuswithin"));
 }
+function revealHomeSection(scroller, target) {
+    const section = target?.closest?.(".xbd-section");
+    if (!scroller || !section)
+        return;
+    const firstSection = scroller.querySelector(".xbd-section");
+    const reveal = () => {
+        if (!scroller.isConnected || !section.isConnected)
+            return;
+        const scrollerRect = scroller.getBoundingClientRect();
+        const sectionRect = section.getBoundingClientRect();
+        const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+        const desired = section === firstSection
+            ? 0
+            : scroller.scrollTop + sectionRect.top - scrollerRect.top - scroller.clientHeight * LOWER_ROW_ANCHOR;
+        scroller.scrollTo({ top: Math.max(0, Math.min(maxScroll, desired)), behavior: "smooth" });
+    };
+    window.requestAnimationFrame(reveal);
+}
 function focusAdjacentHomeRow(scroller, direction, source) {
     const currentItem = currentHomeItem(scroller, source);
     const currentRow = currentItem?.closest(".xbd-row");
@@ -2707,7 +2725,10 @@ function focusAdjacentHomeRow(scroller, direction, source) {
         const distance = Math.abs(rect.left + rect.width / 2 - sourceX);
         return !closest || distance < closest.distance ? { item, distance } : closest;
     }, null)?.item;
-    return focusHomeItem(target);
+    const focused = focusHomeItem(target);
+    if (focused)
+        revealHomeSection(scroller, target);
+    return focused;
 }
 function focusAdjacentHomeItem(scroller, direction, source) {
     const currentItem = currentHomeItem(scroller, source);
@@ -2814,10 +2835,9 @@ function HomeTab({ goTab }) {
         setFocused(app);
         setTopActionFocused(false);
         setLowered(Boolean(app));
-        const section = el.closest(".xbd-section");
         const s = scroller.current;
-        if (section && s)
-            s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
+        if (s)
+            revealHomeSection(s, el);
     }, []);
     const onHomeDirection = SP_REACT.useCallback((event) => {
         const button = event.detail?.button;

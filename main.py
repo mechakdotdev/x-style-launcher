@@ -85,7 +85,7 @@ class Plugin:
             )
             request = urllib.request.Request(
                 f"{STEAM_NEWS_URL}?{params}",
-                headers={"User-Agent": "X-style Launcher/1.0.10"},
+                headers={"User-Agent": "X-style Launcher/1.0.11"},
             )
             try:
                 with urllib.request.urlopen(request, timeout=8) as response:

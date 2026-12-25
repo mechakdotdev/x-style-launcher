@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.11
+
+- Revealed the newly focused Home row immediately after custom Up/Down transitions using current scroller and section geometry.
+- Preserved horizontal position, smooth scrolling, repeated row traversal and top-row/header edge behavior.
+
 ## 1.0.10
 
 - Restored Home left/right D-pad and left-stick movement after the custom row handler was found to bypass Steam's native horizontal resolver.
