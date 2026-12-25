@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+
+- Removed the Home hero title and Steam display-name lookup entirely.
+- Added a smooth 5vh top gap while the My games & apps or Store action tile is focused, while preserving the no-gap game-focused state.
+
 ## 1.0.5
 
 - Switched the static Home hero heading to a Steam profile greeting, with a safe generic fallback when the client profile is unavailable.

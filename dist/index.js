@@ -210,7 +210,6 @@ const pt = {
     rowPinned: "Fixados",
     rowInstalled: "Instalados",
     rowShortcuts: "Atalhos",
-    welcomeBack: (name) => name ? `Bem-vindo de volta, ${name}` : "Bem-vindo de volta",
     steamLibrary: "Biblioteca Steam",
     downloads: "Downloads",
     media: "Capturas e mídia",
@@ -364,7 +363,6 @@ const en = {
     rowPinned: "Pinned",
     rowInstalled: "Installed",
     rowShortcuts: "Shortcuts",
-    welcomeBack: (name) => name ? `Welcome back, ${name}` : "Welcome back",
     steamLibrary: "Steam Library",
     downloads: "Downloads",
     media: "Captures & media",
@@ -478,25 +476,6 @@ function steamLocale() {
         // fall through
     }
     return (navigator.language || "en").toLowerCase();
-}
-/** Steam exposes the signed-in profile through the Game Mode client context. */
-function steamDisplayName() {
-    try {
-        const user = globalThis.App?.GetCurrentUser?.();
-        const candidates = [
-            user?.strPersonaName,
-            user?.strDisplayName,
-            user?.personaName,
-            user?.displayName,
-            user?.strAccountName,
-            user?.accountName,
-        ];
-        const name = candidates.find((value) => typeof value === "string" && value.trim());
-        return name?.trim() ?? "";
-    }
-    catch {
-        return "";
-    }
 }
 /** Portuguese for Portuguese-language Steam, English for everything else. */
 const t = steamLocale().startsWith("pt") ? pt : en;
@@ -1555,11 +1534,13 @@ const XBOX_CSS = `
 }
 .xbd-hero-space { position: relative; height: 40vh; transition: height 260ms ease; }
 .xbd-hero-space.xbd-hero-empty { height: calc(46px + 7vh); }
+.xbd-hero-space.xbd-hero-action { height: calc(46px + 7vh); }
 .xbd-hero-empty + .xbd-section { margin-top: 0 !important; }
 .xbd-info { position: absolute; left: 4vw; bottom: 1.5vh; max-width: 48vw; animation: xbd-rise 350ms ease both; }
-.xbd-info-heading { height: 3.6vh; margin: 0.6vh 0 0.8vh; display: flex; align-items: flex-end; font-size: 2.7vh; font-weight: 600; }
 .xbd-info-content { height: 20vh; display: flex; flex-direction: column; justify-content: flex-end; }
 .xbd-hero-empty .xbd-info-content { height: 0; }
+.xbd-hero-action .xbd-info-content { height: 0; }
+.xbd-hero-action + .xbd-section { margin-top: 5vh !important; }
 .xbd-info-logo {
   display: block; max-width: 34vw; max-height: 15vh;
   object-fit: contain; object-position: left bottom;
@@ -2563,8 +2544,8 @@ function GameInfo({ app }) {
  * All the tiles. Memoized with stable props, so moving the focus only re-renders the background
  * and the game info, not every tile (each one is a Steam focus node, which is costly to update).
  */
-const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goTab, onTopRow, onLowerRow }) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { className: "xbd-home-top-row", children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: () => onTopRow(), onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: () => onTopRow(), onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
+const HomeRows = SP_REACT.memo(function HomeRows({ recents, rows, shortcuts, goTab, onTopRow, onTopAction, onLowerRow }) {
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(Row, { className: "xbd-home-top-row", children: [recents.map((app, i) => (SP_JSX.jsx(GameTile, { app: app, size: "normal", preferredFocus: i === 0, launchToGame: true, onFocus: onTopRow }, app.appid))), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, accent: true, preferredFocus: recents.length === 0, onFocus: onTopAction, onActivate: () => goTab("games") }), SP_JSX.jsx(ActionTile, { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, onFocus: onTopAction, onActivate: () => goTab("store") })] }), rows.map((row) => row.apps.length > 0 && (SP_JSX.jsx(Row, { title: row.title, children: row.apps.map((app) => (SP_JSX.jsx(GameTile, { app: app, size: "small", launchToGame: true, onFocus: (focusedApp, el) => onLowerRow(el, focusedApp) }, app.appid))) }, row.title))), shortcuts && (SP_JSX.jsx(Row, { title: t.rowShortcuts, children: [
                     { icon: SP_JSX.jsx(IoLibrary, {}), label: t.tabGames, go: () => goTab("games") },
                     { icon: SP_JSX.jsx(FaSteam, {}), label: t.steamLibrary, go: () => DFL.Navigation.Navigate(ROUTES.library) },
                     { icon: SP_JSX.jsx(MdStore, {}), label: t.tabStore, go: () => goTab("store") },
@@ -2658,6 +2639,7 @@ function HomeTab({ goTab }) {
     const [focused, setFocused] = SP_REACT.useState(recents[0]);
     const [backdrop, setBackdrop] = SP_REACT.useState(recents[0]);
     const [lowered, setLowered] = SP_REACT.useState(false);
+    const [topActionFocused, setTopActionFocused] = SP_REACT.useState(false);
     const scroller = SP_REACT.useRef(null);
     const initialFocusDone = SP_REACT.useRef(false);
     const startedWithoutGames = SP_REACT.useRef(recents.length === 0);
@@ -2697,19 +2679,26 @@ function HomeTab({ goTab }) {
     }, [focused]);
     const onTopRow = SP_REACT.useCallback((app) => {
         setFocused(app);
+        setTopActionFocused(false);
+        setLowered(false);
+        scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }, []);
+    const onTopAction = SP_REACT.useCallback(() => {
+        setFocused(undefined);
+        setTopActionFocused(true);
         setLowered(false);
         scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
     }, []);
     const onLowerRow = SP_REACT.useCallback((el, app) => {
         setFocused(app);
+        setTopActionFocused(false);
         setLowered(Boolean(app));
         const section = el.closest(".xbd-section");
         const s = scroller.current;
         if (section && s)
             s.scrollTo({ top: section.offsetTop - s.clientHeight * LOWER_ROW_ANCHOR, behavior: "smooth" });
     }, []);
-    const welcome = t.welcomeBack(steamDisplayName());
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : "xbd-hero-empty"}`, children: [SP_JSX.jsxs("div", { className: "xbd-info", children: [SP_JSX.jsx("div", { className: "xbd-info-heading", children: welcome }), SP_JSX.jsx("div", { className: "xbd-info-content", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) })] })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Backdrop, { app: backdrop, dim: lowered, background: settings.background }), SP_JSX.jsxs(DFL.Focusable, { className: "xbd-scroller", ref: scroller, "flow-children": "column", children: [SP_JSX.jsxs("div", { className: `xbd-hero-space ${focused ? "xbd-hero-focused" : topActionFocused ? "xbd-hero-action" : "xbd-hero-empty"}`, children: [SP_JSX.jsx("div", { className: "xbd-info", children: SP_JSX.jsx("div", { className: "xbd-info-content", children: SP_JSX.jsx(GameInfo, { app: lowered ? undefined : focused }) }) })] }), SP_JSX.jsx(HomeRows, { recents: recents, rows: rows, shortcuts: settings.rowShortcuts, goTab: goTab, onTopRow: onTopRow, onTopAction: onTopAction, onLowerRow: onLowerRow }), settings.showNews && SP_JSX.jsx(HomeNews, { apps: newsApps }), SP_JSX.jsx("div", { className: "xbd-bottom-space" })] })] }));
 }
 
 const TABS = [
