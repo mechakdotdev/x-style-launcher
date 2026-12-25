@@ -2671,11 +2671,21 @@ function HomeNews({ apps, onGamepadDirection }) {
     return (SP_JSX.jsxs("section", { className: "xbd-section xbd-news-section", children: [SP_JSX.jsx("h2", { className: "xbd-section-title", children: t.newsTitle }), SP_JSX.jsx(DFL.Focusable, { className: "xbd-row xbd-news-row", "flow-children": "row", navEntryPreferPosition: DFL.NavEntryPositionPreferences.MAINTAIN_X, children: loading ? (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsLoading })) : items.length ? (items.map((entry) => (SP_JSX.jsx(NewsCard, { entry: entry, onGamepadDirection: onGamepadDirection }, entry.item.gid)))) : (SP_JSX.jsx("div", { className: "xbd-news-status", children: t.newsEmpty })) })] }));
 }
 const HOME_FOCUS_ITEM_SELECTOR = ".xbd-tile, .xbd-news-card, .xbd-card";
-function focusAdjacentHomeRow(scroller, direction, source) {
+function focusHomeItem(target) {
+    if (!target)
+        return false;
+    target.focus();
+    const active = target.ownerDocument?.activeElement;
+    return active === target || target.contains(active) || target.classList.contains(FOCUSED_CLASS) || target.classList.contains("gpfocus");
+}
+function currentHomeItem(scroller, source) {
     const items = [...scroller.querySelectorAll(HOME_FOCUS_ITEM_SELECTOR)];
-    const currentItem = source?.closest?.(HOME_FOCUS_ITEM_SELECTOR) ?? items.find((item) => item.classList.contains(FOCUSED_CLASS) ||
+    return source?.closest?.(HOME_FOCUS_ITEM_SELECTOR) ?? items.find((item) => item.classList.contains(FOCUSED_CLASS) ||
         item.classList.contains("gpfocus") ||
         item.classList.contains("gpfocuswithin"));
+}
+function focusAdjacentHomeRow(scroller, direction, source) {
+    const currentItem = currentHomeItem(scroller, source);
     const currentRow = currentItem?.closest(".xbd-row");
     const currentSection = currentRow?.closest(".xbd-section");
     if (!currentItem || !currentRow || !currentSection)
@@ -2697,11 +2707,30 @@ function focusAdjacentHomeRow(scroller, direction, source) {
         const distance = Math.abs(rect.left + rect.width / 2 - sourceX);
         return !closest || distance < closest.distance ? { item, distance } : closest;
     }, null)?.item;
-    if (!target)
+    return focusHomeItem(target);
+}
+function focusAdjacentHomeItem(scroller, direction, source) {
+    const currentItem = currentHomeItem(scroller, source);
+    const row = currentItem?.closest(".xbd-row");
+    if (!currentItem || !row)
         return false;
-    target.focus();
-    const active = target.ownerDocument?.activeElement;
-    return active === target || target.contains(active) || target.classList.contains(FOCUSED_CLASS) || target.classList.contains("gpfocus");
+    const currentRect = currentItem.getBoundingClientRect();
+    const currentX = currentRect.left + currentRect.width / 2;
+    const items = [...row.querySelectorAll(HOME_FOCUS_ITEM_SELECTOR)].filter((item) => item !== currentItem && item.getClientRects().length > 0);
+    const candidates = items.map((item) => {
+        const rect = item.getBoundingClientRect();
+        return { item, x: rect.left + rect.width / 2 };
+    }).filter(({ x }) => direction > 0 ? x > currentX : x < currentX);
+    if (!candidates.length)
+        return false;
+    const target = candidates.reduce((best, candidate) => {
+        if (!best)
+            return candidate;
+        return direction > 0
+            ? candidate.x < best.x ? candidate : best
+            : candidate.x > best.x ? candidate : best;
+    }, null)?.item;
+    return focusHomeItem(target);
 }
 function HomeTab({ goTab }) {
     const settings = useSettings();
@@ -2792,10 +2821,15 @@ function HomeTab({ goTab }) {
     }, []);
     const onHomeDirection = SP_REACT.useCallback((event) => {
         const button = event.detail?.button;
-        if (button !== DFL.GamepadButton.DIR_UP && button !== DFL.GamepadButton.DIR_DOWN)
+        const vertical = button === DFL.GamepadButton.DIR_UP || button === DFL.GamepadButton.DIR_DOWN;
+        const horizontal = button === DFL.GamepadButton.DIR_LEFT || button === DFL.GamepadButton.DIR_RIGHT;
+        if (!vertical && !horizontal)
             return;
-        const direction = button === DFL.GamepadButton.DIR_UP ? -1 : 1;
-        if (!scroller.current || !focusAdjacentHomeRow(scroller.current, direction, event.currentTarget ?? event.target))
+        const direction = button === DFL.GamepadButton.DIR_UP || button === DFL.GamepadButton.DIR_LEFT ? -1 : 1;
+        const handled = scroller.current && (vertical
+            ? focusAdjacentHomeRow(scroller.current, direction, event.currentTarget ?? event.target)
+            : focusAdjacentHomeItem(scroller.current, direction, event.currentTarget ?? event.target));
+        if (!handled)
             return;
         event.preventDefault?.();
         event.stopPropagation();

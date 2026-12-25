@@ -1,6 +1,6 @@
 {
   "name": "x-style-launcher",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "The X-style Launcher dashboard look for SteamOS Game Mode",
   "type": "module",
   "scripts": {

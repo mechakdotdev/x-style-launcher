@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10
+
+- Restored Home left/right D-pad and left-stick movement after the custom row handler was found to bypass Steam's native horizontal resolver.
+- Added same-row nearest-neighbor focus only for valid horizontal targets; directions at row edges remain unconsumed, while repeated Up/Down row traversal is preserved.
+
 ## 1.0.9
 
 - Fixed repeated Home Up/Down navigation by handling direction events on the currently focused tile or What's new card instead of only on the outer scroller.
